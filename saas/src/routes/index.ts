@@ -8,6 +8,7 @@ import { BusinessController } from '../controllers/business';
 import { QueryController } from '../controllers/query';
 import { EnterpriseController } from '../controllers/enterprise';
 import { AdminController } from '../controllers/admin';
+import assetSchedulerRoutes from './asset-scheduler';
 import { 
   fullAuth, 
   apiKeyAuth, 
@@ -344,6 +345,13 @@ router.get('/admin/audit-statistics',
  * 查询所有企业申请（已移除，采用去中心化模式）  
  */
 // router.get('/admin/enterprises', ...);
+
+// ==================== 资产归集定时任务接口 ⏰ ====================
+
+/**
+ * 资产归集和转账管理
+ */
+router.use('/asset-scheduler', assetSchedulerRoutes);
 
 // ==================== 健康检查和系统接口 ====================
 
