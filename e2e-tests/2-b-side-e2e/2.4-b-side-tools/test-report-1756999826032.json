@@ -1,0 +1,164 @@
+{
+  "startTime": 1756999820897,
+  "steps": [
+    {
+      "step": "企业注册",
+      "success": true,
+      "timestamp": 1756999820974,
+      "duration": 77,
+      "data": {
+        "enterpriseId": "402fe4c1-8773-4f5f-954a-84ecfecc8d6c",
+        "apiKey": "ak_cf74a..."
+      }
+    },
+    {
+      "step": "上传公钥",
+      "success": true,
+      "timestamp": 1756999825985,
+      "duration": 11,
+      "data": {
+        "keyName": "E2E测试公钥"
+      }
+    },
+    {
+      "step": "Webhook配置",
+      "success": false,
+      "timestamp": 1756999825994,
+      "duration": 9,
+      "data": null,
+      "error": "Request failed with status code 400"
+    },
+    {
+      "step": "自动归集配置",
+      "success": false,
+      "timestamp": 1756999825998,
+      "duration": 4,
+      "data": null,
+      "error": "Request failed with status code 400"
+    },
+    {
+      "step": "生成充值地址",
+      "success": false,
+      "timestamp": 1756999826001,
+      "duration": 3,
+      "data": null,
+      "error": "Request failed with status code 400"
+    },
+    {
+      "step": "创建支付订单",
+      "success": false,
+      "timestamp": 1756999826004,
+      "duration": 2,
+      "data": null,
+      "error": "Request failed with status code 400"
+    },
+    {
+      "step": "创建提现申请",
+      "success": false,
+      "timestamp": 1756999826007,
+      "duration": 3,
+      "data": null,
+      "error": "Request failed with status code 400"
+    },
+    {
+      "step": "查询企业配置",
+      "success": true,
+      "timestamp": 1756999826010,
+      "duration": 3,
+      "data": null
+    },
+    {
+      "step": "查询地址池",
+      "success": true,
+      "timestamp": 1756999826019,
+      "duration": 8,
+      "data": null
+    },
+    {
+      "step": "查询订单状态",
+      "success": false,
+      "timestamp": 1756999826019,
+      "duration": 0,
+      "data": null,
+      "error": "Cannot read properties of null (reading 'success')"
+    },
+    {
+      "step": "查询充值记录",
+      "success": true,
+      "timestamp": 1756999826025,
+      "duration": 5,
+      "data": null
+    },
+    {
+      "step": "查询提现记录",
+      "success": true,
+      "timestamp": 1756999826028,
+      "duration": 3,
+      "data": null
+    },
+    {
+      "step": "查询归集记录",
+      "success": true,
+      "timestamp": 1756999826032,
+      "duration": 4,
+      "data": null
+    }
+  ],
+  "errors": [
+    {
+      "step": "Webhook配置",
+      "success": false,
+      "timestamp": 1756999825994,
+      "duration": 9,
+      "data": null,
+      "error": "Request failed with status code 400"
+    },
+    {
+      "step": "自动归集配置",
+      "success": false,
+      "timestamp": 1756999825998,
+      "duration": 4,
+      "data": null,
+      "error": "Request failed with status code 400"
+    },
+    {
+      "step": "生成充值地址",
+      "success": false,
+      "timestamp": 1756999826001,
+      "duration": 3,
+      "data": null,
+      "error": "Request failed with status code 400"
+    },
+    {
+      "step": "创建支付订单",
+      "success": false,
+      "timestamp": 1756999826004,
+      "duration": 2,
+      "data": null,
+      "error": "Request failed with status code 400"
+    },
+    {
+      "step": "创建提现申请",
+      "success": false,
+      "timestamp": 1756999826007,
+      "duration": 3,
+      "data": null,
+      "error": "Request failed with status code 400"
+    },
+    {
+      "step": "查询订单状态",
+      "success": false,
+      "timestamp": 1756999826019,
+      "duration": 0,
+      "data": null,
+      "error": "Cannot read properties of null (reading 'success')"
+    }
+  ],
+  "summary": {
+    "totalSteps": 13,
+    "successSteps": 7,
+    "failedSteps": 6,
+    "successRate": "53.85%",
+    "avgStepDuration": "NaN"
+  }
+}

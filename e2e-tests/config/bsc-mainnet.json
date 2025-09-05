@@ -1,0 +1,42 @@
+{
+  "network": "bsc-mainnet",
+  "chainId": "714",
+  "evmChainId": 56,
+  "rpcUrl": "https://bsc-dataseed.binance.org/",
+  "explorerUrl": "https://bscscan.com",
+  "testTokens": {
+    "USDT": "0x55d398326f99059fF775485246999027B3197955",
+    "BUSD": "0xe9e7CEA3DedcA5984780Bafc599bD69ADd087D56",
+    "BNB": "0x0000000000000000000000000000000000000000"
+  },
+  "gasSettings": {
+    "gasPrice": "5000000000",
+    "gasLimit": "500000",
+    "maxFeePerGas": "10000000000",
+    "maxPriorityFeePerGas": "1000000000"
+  },
+  "testAccounts": {
+    "deployer": {
+      "comment": "用于部署Factory合约的账户 - 需要足够的BNB作为Gas费"
+    },
+    "masterOperator": {
+      "comment": "用于管理Factory的主操作员账户"
+    },
+    "enterprise": {
+      "comment": "模拟企业的测试账户 - 需要少量BNB和测试代币"
+    },
+    "user": {
+      "comment": "模拟用户的测试账户 - 需要少量BNB和测试代币"
+    }
+  },
+  "contractAddresses": {
+    "factory": "",
+    "enterprise": "",
+    "comment": "部署后填入实际地址"
+  },
+  "warnings": [
+    "⚠️  主网测试需要真实的BNB作为Gas费",
+    "⚠️  请确保测试账户有足够的余额",
+    "⚠️  建议先在测试网验证所有功能"
+  ]
+}

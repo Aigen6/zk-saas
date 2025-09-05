@@ -1,0 +1,135 @@
+{
+  "startTime": 1757006869010,
+  "steps": [
+    {
+      "step": "企业注册",
+      "success": true,
+      "timestamp": 1757006869012,
+      "duration": 1,
+      "data": {
+        "type": "existing",
+        "enterpriseId": "9ae7bd07-6832-4f92-8c66-df5e858aedd9",
+        "apiKey": "ak_7426d..."
+      }
+    },
+    {
+      "step": "上传公钥",
+      "success": true,
+      "timestamp": 1757006869040,
+      "duration": 27,
+      "data": {
+        "keyName": "E2E测试公钥",
+        "status": "already_configured"
+      }
+    },
+    {
+      "step": "Webhook配置",
+      "success": true,
+      "timestamp": 1757006869045,
+      "duration": 5,
+      "data": {
+        "url": "https://webhook.site/test-e2e-webhook",
+        "events": [
+          "deposit",
+          "withdraw",
+          "collection"
+        ]
+      }
+    },
+    {
+      "step": "Webhook测试",
+      "success": true,
+      "timestamp": 1757006870301,
+      "duration": 1255,
+      "data": null
+    },
+    {
+      "step": "自动归集配置",
+      "success": true,
+      "timestamp": 1757006870311,
+      "duration": 10,
+      "data": {
+        "status": "pending_signature",
+        "strategiesCount": 1
+      }
+    },
+    {
+      "step": "生成充值地址",
+      "success": true,
+      "timestamp": 1757006870321,
+      "duration": 10,
+      "data": {
+        "uid": "e2etestuser001"
+      }
+    },
+    {
+      "step": "创建支付订单",
+      "success": true,
+      "timestamp": 1757006870334,
+      "duration": 13,
+      "data": {
+        "orderId": "e2e_order_1757006870321",
+        "amount": "50000000000000000"
+      }
+    },
+    {
+      "step": "创建提现申请",
+      "success": true,
+      "timestamp": 1757006870343,
+      "duration": 9,
+      "data": {
+        "withdrawalId": "019915c5-3743-7247-bf05-85ffc5c0c012"
+      }
+    },
+    {
+      "step": "查询企业配置",
+      "success": true,
+      "timestamp": 1757006870345,
+      "duration": 2,
+      "data": null
+    },
+    {
+      "step": "查询地址池",
+      "success": true,
+      "timestamp": 1757006870352,
+      "duration": 7,
+      "data": null
+    },
+    {
+      "step": "查询订单状态",
+      "success": true,
+      "timestamp": 1757006870357,
+      "duration": 5,
+      "data": null
+    },
+    {
+      "step": "查询充值记录",
+      "success": true,
+      "timestamp": 1757006870365,
+      "duration": 8,
+      "data": null
+    },
+    {
+      "step": "查询提现记录",
+      "success": true,
+      "timestamp": 1757006870373,
+      "duration": 8,
+      "data": null
+    },
+    {
+      "step": "查询归集记录",
+      "success": true,
+      "timestamp": 1757006870379,
+      "duration": 6,
+      "data": null
+    }
+  ],
+  "errors": [],
+  "summary": {
+    "totalSteps": 14,
+    "successSteps": 14,
+    "failedSteps": 0,
+    "successRate": "100.00%",
+    "avgStepDuration": "NaN"
+  }
+}

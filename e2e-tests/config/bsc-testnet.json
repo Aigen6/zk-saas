@@ -1,0 +1,38 @@
+{
+  "network": "bsc-testnet",
+  "chainId": "97",
+  "evmChainId": 97,
+  "rpcUrl": "https://data-seed-prebsc-1-s1.binance.org:8545/",
+  "explorerUrl": "https://testnet.bscscan.com",
+  "faucetUrl": "https://testnet.binance.org/faucet-smart",
+  "testTokens": {
+    "USDT": "0x337610d27c682E347C9cD60BD4b3b107C9d34dDd",
+    "BUSD": "0xeD24FC36d5Ee211Ea25A80239Fb8C4Cfd80f12Ee",
+    "BNB": "0x0000000000000000000000000000000000000000"
+  },
+  "gasSettings": {
+    "gasPrice": "20000000000",
+    "gasLimit": "500000",
+    "maxFeePerGas": "25000000000",
+    "maxPriorityFeePerGas": "2000000000"
+  },
+  "testAccounts": {
+    "deployer": {
+      "comment": "用于部署Factory合约的账户"
+    },
+    "masterOperator": {
+      "comment": "用于管理Factory的主操作员账户"
+    },
+    "enterprise": {
+      "comment": "模拟企业的测试账户"
+    },
+    "user": {
+      "comment": "模拟用户的测试账户"
+    }
+  },
+  "contractAddresses": {
+    "factory": "",
+    "enterprise": "",
+    "comment": "部署后填入实际地址"
+  }
+}

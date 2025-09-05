@@ -1,0 +1,163 @@
+{
+  "startTime": 1757006425385,
+  "steps": [
+    {
+      "step": "企业注册",
+      "success": true,
+      "timestamp": 1757006425878,
+      "duration": 492,
+      "data": {
+        "enterpriseId": "3a0973c9-46a8-40c3-afe5-f5505fd73eae",
+        "apiKey": "ak_751a3..."
+      }
+    },
+    {
+      "step": "上传公钥",
+      "success": true,
+      "timestamp": 1757006430885,
+      "duration": 6,
+      "data": {
+        "keyName": "E2E测试公钥"
+      }
+    },
+    {
+      "step": "Webhook配置",
+      "success": true,
+      "timestamp": 1757006430893,
+      "duration": 8,
+      "data": {
+        "url": "https://webhook.site/test-e2e-webhook",
+        "events": [
+          "deposit",
+          "withdraw",
+          "collection"
+        ]
+      }
+    },
+    {
+      "step": "Webhook测试",
+      "success": true,
+      "timestamp": 1757006432178,
+      "duration": 1285,
+      "data": null
+    },
+    {
+      "step": "自动归集配置",
+      "success": true,
+      "timestamp": 1757006432191,
+      "duration": 12,
+      "data": {
+        "status": "pending_signature",
+        "strategiesCount": 1
+      }
+    },
+    {
+      "step": "生成充值地址",
+      "success": false,
+      "timestamp": 1757006432202,
+      "duration": 11,
+      "data": null,
+      "error": "Request failed with status code 500"
+    },
+    {
+      "step": "创建支付订单",
+      "success": false,
+      "timestamp": 1757006432209,
+      "duration": 7,
+      "data": null,
+      "error": "Request failed with status code 404"
+    },
+    {
+      "step": "创建提现申请",
+      "success": false,
+      "timestamp": 1757006432213,
+      "duration": 4,
+      "data": null,
+      "error": "Request failed with status code 400"
+    },
+    {
+      "step": "查询企业配置",
+      "success": true,
+      "timestamp": 1757006432216,
+      "duration": 3,
+      "data": null
+    },
+    {
+      "step": "查询地址池",
+      "success": true,
+      "timestamp": 1757006432223,
+      "duration": 7,
+      "data": null
+    },
+    {
+      "step": "查询订单状态",
+      "success": false,
+      "timestamp": 1757006432223,
+      "duration": 0,
+      "data": null,
+      "error": "Cannot read properties of null (reading 'success')"
+    },
+    {
+      "step": "查询充值记录",
+      "success": true,
+      "timestamp": 1757006432230,
+      "duration": 7,
+      "data": null
+    },
+    {
+      "step": "查询提现记录",
+      "success": true,
+      "timestamp": 1757006432237,
+      "duration": 7,
+      "data": null
+    },
+    {
+      "step": "查询归集记录",
+      "success": true,
+      "timestamp": 1757006432244,
+      "duration": 7,
+      "data": null
+    }
+  ],
+  "errors": [
+    {
+      "step": "生成充值地址",
+      "success": false,
+      "timestamp": 1757006432202,
+      "duration": 11,
+      "data": null,
+      "error": "Request failed with status code 500"
+    },
+    {
+      "step": "创建支付订单",
+      "success": false,
+      "timestamp": 1757006432209,
+      "duration": 7,
+      "data": null,
+      "error": "Request failed with status code 404"
+    },
+    {
+      "step": "创建提现申请",
+      "success": false,
+      "timestamp": 1757006432213,
+      "duration": 4,
+      "data": null,
+      "error": "Request failed with status code 400"
+    },
+    {
+      "step": "查询订单状态",
+      "success": false,
+      "timestamp": 1757006432223,
+      "duration": 0,
+      "data": null,
+      "error": "Cannot read properties of null (reading 'success')"
+    }
+  ],
+  "summary": {
+    "totalSteps": 14,
+    "successSteps": 10,
+    "failedSteps": 4,
+    "successRate": "71.43%",
+    "avgStepDuration": "NaN"
+  }
+}

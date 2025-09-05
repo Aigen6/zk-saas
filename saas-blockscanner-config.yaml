@@ -1,0 +1,124 @@
+server:
+  host: 0.0.0.0
+  port: 18081  # 避免与ZKPay scanner端口冲突
+  readTimeout: 30
+  writeTimeout: 30
+  idleTimeout: 120
+  enableCORS: true
+  enableRequestLog: true
+
+database:
+  type: postgres
+  dsn: postgres://zkpay:zkpay@localhost:5432/zkpay_saas?sslmode=disable
+  maxOpenConns: 25
+  maxIdleConns: 5
+  connMaxLifetime: 60
+  enableLog: true
+  autoMigrate: true
+
+redis:
+  address: localhost:6379
+  password: ""
+  db: 1  # 使用db 1，避免与ZKPay冲突
+  poolSize: 10
+  minIdleConns: 2
+  dialTimeout: 5
+  readTimeout: 3
+  writeTimeout: 3
+
+# NATS消息队列配置 - 与SaaS Backend通信
+nats:
+  host: localhost
+  port: 4222
+  url: "nats://localhost:4222"
+  enableJetStream: false
+  name: saas-blockscanner
+  connectTimeout: 10
+  reconnectWait: 2
+  maxReconnects: 60
+  publish:
+    subjectPrefix: zkpay  # 保持与ZKPay一致的前缀
+    enabled: true
+    timeout: 5
+    maxPending: 1000
+    async: true
+  # 多签器通知配置 (SaaS不需要，但保留结构)
+  multisigner:
+    enabled: false
+
+scanner:
+  confirmationBlocks: 12
+  retryDelay: 5
+  batchScan:
+    enabled: true
+    batchSize: 50    # 减少批次大小，提高响应速度
+    blockBatchSize: 20
+    maxBlocks: 50
+    interval: 1      # 1秒扫描间隔，更快检测充值
+    maxConcurrency: 5
+    retryLimit: 3
+    retryDelay: 5
+    enableParallel: true
+
+  chains:
+    # BSC测试网配置
+    - name: bsc
+      chainId: 714    # SLIP-44标准ID (数据库存储)
+      evmChainId: 97  # EVM Chain ID (RPC连接)
+      endpoints:
+        - "https://data-seed-prebsc-1-s1.binance.org:8545/"
+        - "https://data-seed-prebsc-2-s1.binance.org:8545/"
+        - "https://data-seed-prebsc-1-s2.binance.org:8545/"
+      
+      startBlock: 0  # 从最新区块开始扫描
+      enabled: true
+      confirmations: 12
+      contracts:
+        # USDT合约 (BSC测试网) - 用于充值检测
+        - name: "USDT"
+          address: "0x337610d27c682E347C9cD60BD4b3b107C9d34dDd"
+          type: "erc20"
+          symbol: "USDT"
+          decimals: 18
+          enabled: true
+          events:
+            - "Transfer"
+          # 只监听转账到SaaS用户钱包的事件
+          filter_to_addresses: "from_database"
+          notify_multisigner: false
+        
+        # USDC合约 (BSC测试网) - 用于充值检测
+        - name: "USDC"
+          address: "0x64544969ed7EBf5f083679233325356EbE738930"
+          type: "erc20"
+          symbol: "USDC"
+          decimals: 18
+          enabled: true
+          events:
+            - "Transfer"
+          filter_to_addresses: "from_database"
+          notify_multisigner: false
+
+        # 🎯 集中化事件监听 - GlobalWalletFactory
+        # 优势：无需为每个企业单独配置，所有事件统一记录
+        # 当前实现：只有WalletFundsReceived事件 (钱包接收资金)
+        - name: "GlobalWalletFactory"
+          address: "FACTORY_CONTRACT_ADDRESS_FROM_DATABASE"  # 从数据库动态获取
+          type: "wallet_factory"
+          enabled: true
+          events:
+            - "WalletFundsReceived"   # 钱包接收资金 (充值) - 已实现
+            # TODO: 后续添加
+            # - "WalletFundsCollected" # 钱包资金被收集 (归集) - 待实现
+            # - "WalletFundsWithdrawn" # 钱包资金提现 - 待实现
+          notify_multisigner: false
+
+logging:
+  level: info
+  format: json
+  enableFileLog: true
+  logFile: "logs/saas-scanner.log"
+  maxSize: 100
+  maxBackups: 10
+  maxAge: 7
+  compress: true

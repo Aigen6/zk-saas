@@ -1,0 +1,169 @@
+{
+  "startTime": 1757003159187,
+  "steps": [
+    {
+      "step": "企业注册",
+      "success": true,
+      "timestamp": 1757003164756,
+      "duration": 5568,
+      "data": {
+        "enterpriseId": "aee56c3f-177c-4077-9163-478dc22b7e5d",
+        "apiKey": "ak_10a02..."
+      }
+    },
+    {
+      "step": "上传公钥",
+      "success": true,
+      "timestamp": 1757003169767,
+      "duration": 10,
+      "data": {
+        "keyName": "E2E测试公钥"
+      }
+    },
+    {
+      "step": "Webhook配置",
+      "success": true,
+      "timestamp": 1757003169777,
+      "duration": 9,
+      "data": {
+        "url": "https://webhook.site/test-e2e-webhook",
+        "events": [
+          "deposit",
+          "withdraw",
+          "collection"
+        ]
+      }
+    },
+    {
+      "step": "Webhook测试",
+      "success": true,
+      "timestamp": 1757003171010,
+      "duration": 1233,
+      "data": null
+    },
+    {
+      "step": "自动归集配置",
+      "success": false,
+      "timestamp": 1757003171019,
+      "duration": 8,
+      "data": null,
+      "error": "Request failed with status code 401"
+    },
+    {
+      "step": "生成充值地址",
+      "success": false,
+      "timestamp": 1757003171024,
+      "duration": 5,
+      "data": null,
+      "error": "Request failed with status code 401"
+    },
+    {
+      "step": "创建支付订单",
+      "success": false,
+      "timestamp": 1757003171029,
+      "duration": 5,
+      "data": null,
+      "error": "Request failed with status code 401"
+    },
+    {
+      "step": "创建提现申请",
+      "success": false,
+      "timestamp": 1757003171034,
+      "duration": 5,
+      "data": null,
+      "error": "Request failed with status code 401"
+    },
+    {
+      "step": "查询企业配置",
+      "success": true,
+      "timestamp": 1757003171037,
+      "duration": 3,
+      "data": null
+    },
+    {
+      "step": "查询地址池",
+      "success": true,
+      "timestamp": 1757003171047,
+      "duration": 10,
+      "data": null
+    },
+    {
+      "step": "查询订单状态",
+      "success": false,
+      "timestamp": 1757003171047,
+      "duration": 0,
+      "data": null,
+      "error": "Cannot read properties of null (reading 'success')"
+    },
+    {
+      "step": "查询充值记录",
+      "success": true,
+      "timestamp": 1757003171054,
+      "duration": 7,
+      "data": null
+    },
+    {
+      "step": "查询提现记录",
+      "success": true,
+      "timestamp": 1757003171062,
+      "duration": 8,
+      "data": null
+    },
+    {
+      "step": "查询归集记录",
+      "success": true,
+      "timestamp": 1757003171067,
+      "duration": 5,
+      "data": null
+    }
+  ],
+  "errors": [
+    {
+      "step": "自动归集配置",
+      "success": false,
+      "timestamp": 1757003171019,
+      "duration": 8,
+      "data": null,
+      "error": "Request failed with status code 401"
+    },
+    {
+      "step": "生成充值地址",
+      "success": false,
+      "timestamp": 1757003171024,
+      "duration": 5,
+      "data": null,
+      "error": "Request failed with status code 401"
+    },
+    {
+      "step": "创建支付订单",
+      "success": false,
+      "timestamp": 1757003171029,
+      "duration": 5,
+      "data": null,
+      "error": "Request failed with status code 401"
+    },
+    {
+      "step": "创建提现申请",
+      "success": false,
+      "timestamp": 1757003171034,
+      "duration": 5,
+      "data": null,
+      "error": "Request failed with status code 401"
+    },
+    {
+      "step": "查询订单状态",
+      "success": false,
+      "timestamp": 1757003171047,
+      "duration": 0,
+      "data": null,
+      "error": "Cannot read properties of null (reading 'success')"
+    }
+  ],
+  "summary": {
+    "totalSteps": 14,
+    "successSteps": 9,
+    "failedSteps": 5,
+    "successRate": "64.29%",
+    "avgStepDuration": "NaN"
+  }
+}

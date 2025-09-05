@@ -1,0 +1,13 @@
+{
+  "timestamp": "2025-09-04T09:39:51.303Z",
+  "network": "bsc-testnet",
+  "chainId": "714",
+  "saasApiUrl": "http://localhost:3000/api/external",
+  "checks": {
+    "initialization": false,
+    "enterprise": false,
+    "saasService": false,
+    "network": true,
+    "reports": 0
+  }
+}

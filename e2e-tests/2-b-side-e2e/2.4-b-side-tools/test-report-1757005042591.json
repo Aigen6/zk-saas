@@ -1,0 +1,147 @@
+{
+  "startTime": 1757005025145,
+  "steps": [
+    {
+      "step": "企业注册",
+      "success": true,
+      "timestamp": 1757005030729,
+      "duration": 5583,
+      "data": {
+        "enterpriseId": "9ae7bd07-6832-4f92-8c66-df5e858aedd9",
+        "apiKey": "ak_7426d..."
+      }
+    },
+    {
+      "step": "上传公钥",
+      "success": true,
+      "timestamp": 1757005035741,
+      "duration": 11,
+      "data": {
+        "keyName": "E2E测试公钥"
+      }
+    },
+    {
+      "step": "Webhook配置",
+      "success": true,
+      "timestamp": 1757005035753,
+      "duration": 12,
+      "data": {
+        "url": "https://webhook.site/test-e2e-webhook",
+        "events": [
+          "deposit",
+          "withdraw",
+          "collection"
+        ]
+      }
+    },
+    {
+      "step": "Webhook测试",
+      "success": true,
+      "timestamp": 1757005037228,
+      "duration": 1475,
+      "data": null
+    },
+    {
+      "step": "自动归集配置",
+      "success": false,
+      "timestamp": 1757005037236,
+      "duration": 8,
+      "data": null,
+      "error": "Request failed with status code 400"
+    },
+    {
+      "step": "生成充值地址",
+      "success": true,
+      "timestamp": 1757005042527,
+      "duration": 5291,
+      "data": {
+        "uid": "e2etestuser001"
+      }
+    },
+    {
+      "step": "创建支付订单",
+      "success": true,
+      "timestamp": 1757005042544,
+      "duration": 16,
+      "data": {
+        "orderId": "e2e_order_1757005042528",
+        "amount": "50000000000000000"
+      }
+    },
+    {
+      "step": "创建提现申请",
+      "success": false,
+      "timestamp": 1757005042550,
+      "duration": 6,
+      "data": null,
+      "error": "Request failed with status code 400"
+    },
+    {
+      "step": "查询企业配置",
+      "success": true,
+      "timestamp": 1757005042554,
+      "duration": 4,
+      "data": null
+    },
+    {
+      "step": "查询地址池",
+      "success": true,
+      "timestamp": 1757005042562,
+      "duration": 8,
+      "data": null
+    },
+    {
+      "step": "查询订单状态",
+      "success": true,
+      "timestamp": 1757005042568,
+      "duration": 6,
+      "data": null
+    },
+    {
+      "step": "查询充值记录",
+      "success": true,
+      "timestamp": 1757005042575,
+      "duration": 7,
+      "data": null
+    },
+    {
+      "step": "查询提现记录",
+      "success": true,
+      "timestamp": 1757005042584,
+      "duration": 9,
+      "data": null
+    },
+    {
+      "step": "查询归集记录",
+      "success": true,
+      "timestamp": 1757005042591,
+      "duration": 7,
+      "data": null
+    }
+  ],
+  "errors": [
+    {
+      "step": "自动归集配置",
+      "success": false,
+      "timestamp": 1757005037236,
+      "duration": 8,
+      "data": null,
+      "error": "Request failed with status code 400"
+    },
+    {
+      "step": "创建提现申请",
+      "success": false,
+      "timestamp": 1757005042550,
+      "duration": 6,
+      "data": null,
+      "error": "Request failed with status code 400"
+    }
+  ],
+  "summary": {
+    "totalSteps": 14,
+    "successSteps": 12,
+    "failedSteps": 2,
+    "successRate": "85.71%",
+    "avgStepDuration": "NaN"
+  }
+}

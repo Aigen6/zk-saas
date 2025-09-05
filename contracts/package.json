@@ -1,0 +1,61 @@
+{
+  "name": "zk-saas-contracts",
+  "version": "1.0.0",
+  "description": "ZK SaaS smart contracts for wallet factory and enterprise collectors",
+  "main": "lib/TronCollectorManager.js",
+  "scripts": {
+    "compile": "hardhat compile",
+    "test": "hardhat test",
+    "deploy": "node scripts/deploy.js",
+    "deploy-saas": "hardhat run scripts/deploy-saas-contracts.js",
+    "deploy-saas-local": "hardhat run scripts/deploy-saas-contracts.js --network localhost",
+    "deploy-saas-goerli": "hardhat run scripts/deploy-saas-contracts.js --network goerli",
+    "test-collection": "node scripts/test-collection.js",
+    "start": "node lib/TronCollectorManager.js",
+    "dev": "NODE_ENV=development node scripts/test-collection.js",
+    "lint": "eslint lib/ scripts/ --fix",
+    "docs": "jsdoc lib/ -d docs/",
+    "clean": "hardhat clean"
+  },
+  "keywords": [
+    "ethereum",
+    "solidity",
+    "smart-contracts",
+    "wallet-factory",
+    "enterprise-collector",
+    "tron",
+    "blockchain",
+    "wallet",
+    "usdt",
+    "payment",
+    "collection",
+    "batch",
+    "saas"
+  ],
+  "author": "ZKPay Team",
+  "license": "MIT",
+  "dependencies": {
+    "tronweb": "^5.3.2",
+    "@openzeppelin/contracts": "^5.0.0"
+  },
+  "devDependencies": {
+    "hardhat": "^2.19.0",
+    "@nomicfoundation/hardhat-toolbox": "^4.0.0",
+    "@nomicfoundation/hardhat-ethers": "^3.0.0",
+    "ethers": "^6.8.0",
+    "dotenv": "^16.3.1",
+    "eslint": "^8.50.0",
+    "jsdoc": "^4.0.2"
+  },
+  "engines": {
+    "node": ">=14.0.0"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git@github.com:QuantrixLab/zk-saas.git"
+  },
+  "bugs": {
+    "url": "https://github.com/QuantrixLab/zk-saas/issues"
+  },
+  "homepage": "https://github.com/QuantrixLab/zk-saas#readme"
+}

@@ -1,0 +1,54 @@
+{
+  "name": "paymaster-saas-e2e-tests",
+  "version": "1.0.0",
+  "description": "Paymaster SaaS E2E测试套件",
+  "main": "run-e2e.js",
+  "scripts": {
+    "status": "node check-status.js",
+    "test:init": "bash run-e2e.sh --init-only",
+    "test:admin-init": "node 1-admin-initialization/admin-bootstrap.js",
+    "test:factory-deploy": "node 1-admin-initialization/factory-deployment.js",
+    "test:b-side": "bash run-e2e.sh --b-side-only",
+    "test:admin": "bash run-e2e.sh --admin-only",
+    "test:interactive": "bash run-e2e.sh --interactive",
+    "test:all": "bash run-e2e.sh --non-interactive",
+    "enterprise:register": "node 2-b-side-e2e/2.4-b-side-tools/enterprise-register.js single",
+    "enterprise:batch": "node 2-b-side-e2e/2.4-b-side-tools/enterprise-register.js batch",
+    "monitor:deposits": "node 2-b-side-e2e/2.1-address-monitor/deposit-monitor.js",
+    "monitor:balance": "node 2-b-side-e2e/2.1-address-monitor/balance-checker.js",
+    "monitor:events": "node 2-b-side-e2e/2.1-address-monitor/event-listener.js",
+    "simulate:collection": "node 2-b-side-e2e/2.2-collection-simulator/auto-collection.js",
+    "simulate:withdrawal": "node 2-b-side-e2e/2.3-withdrawal-simulator/withdrawal-request.js",
+    "admin:login-test": "node 3-admin-e2e/admin-login-test.js",
+    "admin:approval-test": "node 3-admin-e2e/address-approval-test.js",
+    "workflow:full": "node 2-b-side-e2e/2.4-b-side-tools/full-workflow-test.js 1",
+    "workflow:concurrent": "node 2-b-side-e2e/2.4-b-side-tools/full-workflow-test.js 2",
+    "force-init": "bash run-e2e.sh --force-init"
+  },
+  "dependencies": {
+    "axios": "^1.6.0",
+    "ethers": "^6.8.0",
+    "bcryptjs": "^2.4.3",
+    "jsonwebtoken": "^9.0.2",
+    "uuid": "^9.0.1",
+    "crypto-js": "^4.2.0",
+    "node-forge": "^1.3.1",
+    "dotenv": "^16.3.1",
+    "colors": "^1.4.0",
+    "cli-progress": "^3.12.0"
+  },
+  "devDependencies": {
+    "@types/node": "^20.8.0"
+  },
+  "keywords": ["e2e", "testing", "blockchain", "paymaster", "saas"],
+  "author": "ZKPay Team",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git@github.com:QuantrixLab/zk-saas.git"
+  },
+  "homepage": "https://github.com/QuantrixLab/zk-saas#readme",
+  "bugs": {
+    "url": "https://github.com/QuantrixLab/zk-saas/issues"
+  }
+}
