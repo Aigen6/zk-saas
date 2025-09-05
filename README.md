@@ -43,7 +43,7 @@ zk_saas/
 │   ├── 1-admin-initialization/ # 管理员初始化
 │   ├── 2-b-side-e2e/       # B端业务测试
 │   └── 3-admin-e2e/        # 管理端测试
-├── 📁 zksdk/                # ZK SDK工具包
+├── 📁 zksdk/                # ZK SDK工具包 (Git子模块)
 ├── 📄 ENTERPRISE_CREATION_GUIDE.md  # 企业创建指南
 ├── 📄 SAAS_BLOCKSCANNER_CONFIG.md   # 区块链扫描配置
 └── 📄 paymaster-api.md      # API文档
@@ -61,9 +61,12 @@ zk_saas/
 ### 1. 安装依赖
 
 ```bash
-# 克隆仓库
-git clone <repository-url>
+# 克隆仓库（包含子模块）
+git clone --recursive <repository-url>
 cd zk_saas
+
+# 如果已经克隆了仓库，初始化子模块
+git submodule update --init --recursive
 
 # 安装合约依赖
 cd contracts
@@ -75,6 +78,10 @@ pnpm install
 
 # 安装E2E测试依赖
 cd ../e2e-tests
+npm install
+
+# 安装ZK SDK依赖
+cd ../zksdk
 npm install
 ```
 
@@ -167,6 +174,19 @@ pnpm run dev:watch
 cd saas
 pnpm run build
 pnpm start
+```
+
+### 子模块管理
+
+```bash
+# 更新子模块到最新版本
+git submodule update --remote zksdk
+
+# 更新所有子模块
+git submodule update --remote
+
+# 检查子模块状态
+git submodule status
 ```
 
 ## 🏗️ 部署

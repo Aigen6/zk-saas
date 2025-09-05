@@ -1,0 +1,3 @@
+[submodule "zksdk"]
+	path = zksdk
+	url = https://github.com/QuantrixLab/ZKPaySDK.git
