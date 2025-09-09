@@ -1,0 +1,646 @@
+{
+  "openapi": "3.0.0",
+  "info": {
+    "title": "Paymaster SaaS API",
+    "version": "1.0.0",
+    "description": "Paymaster隐私收付款系统 SaaS API文档",
+    "contact": {
+      "name": "ZKPay Team",
+      "email": "support@paymaster.com"
+    },
+    "license": {
+      "name": "MIT",
+      "url": "https://opensource.org/licenses/MIT"
+    }
+  },
+  "servers": [
+    {
+      "url": "http://localhost:3000/api",
+      "description": "本地开发环境"
+    },
+    {
+      "url": "https://payment.zkpay.network/api",
+      "description": "生产环境"
+    }
+  ],
+  "components": {
+    "securitySchemes": {
+      "ApiKeyAuth": {
+        "type": "apiKey",
+        "in": "header",
+        "name": "X-Paymaster-ApiKey",
+        "description": "API密钥认证"
+      },
+      "SignatureAuth": {
+        "type": "apiKey",
+        "in": "header",
+        "name": "X-Paymaster-Signature",
+        "description": "RSA数字签名认证"
+      },
+      "AdminAuth": {
+        "type": "apiKey",
+        "in": "header",
+        "name": "X-Admin-Token",
+        "description": "管理员Token认证"
+      }
+    },
+    "schemas": {
+      "ApiResponse": {
+        "type": "object",
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "description": "请求是否成功"
+          },
+          "data": {
+            "type": "object",
+            "description": "响应数据"
+          },
+          "message": {
+            "type": "string",
+            "description": "响应消息"
+          },
+          "timestamp": {
+            "type": "integer",
+            "description": "响应时间戳（毫秒）"
+          }
+        },
+        "required": ["success", "message", "timestamp"]
+      },
+      "ErrorResponse": {
+        "type": "object",
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "example": false
+          },
+          "errorCode": {
+            "type": "integer",
+            "description": "错误码"
+          },
+          "message": {
+            "type": "string",
+            "description": "错误消息"
+          },
+          "timestamp": {
+            "type": "integer",
+            "description": "响应时间戳（毫秒）"
+          }
+        },
+        "required": ["success", "message", "timestamp"]
+      }
+    }
+  },
+  "tags": [
+    {
+      "name": "企业管理",
+      "description": "企业注册和管理接口"
+    },
+    {
+      "name": "配置管理",
+      "description": "系统配置和参数设置接口"
+    },
+    {
+      "name": "业务接口",
+      "description": "核心业务功能接口"
+    },
+    {
+      "name": "查询接口",
+      "description": "数据查询和状态查询接口"
+    },
+    {
+      "name": "管理员接口",
+      "description": "管理员认证和管理功能接口"
+    }
+  ],
+  "paths": {
+    "/enterprise/register": {
+      "post": {
+        "tags": ["企业管理"],
+        "summary": "企业注册申请",
+        "description": "企业自助注册申请接口，无需认证，B端用户可直接申请企业账户",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["name", "contactEmail"],
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "description": "企业名称",
+                    "maxLength": 200,
+                    "example": "示例科技有限公司"
+                  },
+                  "contactEmail": {
+                    "type": "string",
+                    "format": "email",
+                    "description": "联系邮箱",
+                    "example": "admin@example.com"
+                  },
+                  "contactPhone": {
+                    "type": "string",
+                    "description": "联系电话",
+                    "example": "+86-138-0000-0000"
+                  },
+                  "businessLicense": {
+                    "type": "string",
+                    "description": "营业执照号码",
+                    "example": "91310000123456789X"
+                  },
+                  "description": {
+                    "type": "string",
+                    "description": "企业描述",
+                    "maxLength": 1000
+                  },
+                  "supportedChains": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": ["60", "714", "195"]
+                    },
+                    "example": ["60", "714", "195"]
+                  },
+                  "webhookUrl": {
+                    "type": "string",
+                    "format": "uri",
+                    "description": "Webhook通知地址"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "注册成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "参数错误",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/deposit/generate-address": {
+      "post": {
+        "tags": ["业务接口"],
+        "summary": "生成充值地址",
+        "description": "为B端用户生成专属的隐私钱包地址。每个UID在每条链上对应唯一地址，保护用户隐私。",
+        "security": [
+          {
+            "ApiKeyAuth": [],
+            "SignatureAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["uid", "chainId"],
+                "properties": {
+                  "uid": {
+                    "type": "string",
+                    "description": "用户唯一标识符，只能包含字母和数字",
+                    "maxLength": 100,
+                    "pattern": "^[a-zA-Z0-9]+$",
+                    "example": "e2etestuser001"
+                  },
+                  "chainId": {
+                    "type": "string",
+                    "description": "区块链网络ID（SLIP44标准）",
+                    "enum": ["97", "714", "60", "195", "1"],
+                    "example": "97"
+                  }
+                }
+              },
+              "example": {
+                "uid": "e2etestuser001",
+                "chainId": "97"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "地址生成成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiResponse"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "data": {
+                          "type": "object",
+                          "properties": {
+                            "depositAddress": {
+                              "type": "string",
+                              "description": "生成的充值地址",
+                              "example": "0xE148b14a5F6f432fe0F0fB3C28905180B20eeC54"
+                            },
+                            "validTime": {
+                              "type": "string",
+                              "nullable": true,
+                              "description": "地址有效期（当前版本为null，表示无到期限制）"
+                            },
+                            "addressId": {
+                              "type": "integer",
+                              "description": "地址记录ID",
+                              "example": 12345
+                            },
+                            "chainId": {
+                              "type": "string",
+                              "description": "区块链网络ID",
+                              "example": "97"
+                            },
+                            "supportedTokens": {
+                              "type": "array",
+                              "description": "该地址支持的通证列表",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "tokenId": {
+                                    "type": "string",
+                                    "example": "0x01"
+                                  },
+                                  "tokenSymbol": {
+                                    "type": "string",
+                                    "example": "BNB"
+                                  },
+                                  "contractAddress": {
+                                    "type": "string",
+                                    "example": "0x0000000000000000000000000000000000000000"
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "参数错误",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "认证失败",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/withdrawal/request": {
+      "post": {
+        "tags": ["业务接口"],
+        "summary": "提现申请",
+        "description": "为B端用户创建提现申请。企业必须先将资金转入提现池，再发起提现申请。",
+        "security": [
+          {
+            "ApiKeyAuth": [],
+            "SignatureAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["uid", "targetAddress", "amount", "chainId", "tokenId", "orderId"],
+                "properties": {
+                  "uid": {
+                    "type": "string",
+                    "description": "用户唯一标识符，只能包含字母和数字",
+                    "maxLength": 100,
+                    "pattern": "^[a-zA-Z0-9]+$",
+                    "example": "withdrawaluser001"
+                  },
+                  "targetAddress": {
+                    "type": "string",
+                    "description": "用户提现目标地址",
+                    "example": "0x742d35Cc6634C0532925a3b8D000000000000001"
+                  },
+                  "amount": {
+                    "type": "string",
+                    "description": "提现金额（18位小数精度）",
+                    "example": "50000000000000000"
+                  },
+                  "chainId": {
+                    "type": "string",
+                    "description": "目标区块链网络ID",
+                    "enum": ["97", "714", "60", "195", "1"],
+                    "example": "97"
+                  },
+                  "tokenId": {
+                    "type": "string",
+                    "description": "通证标识符",
+                    "enum": ["0x01", "0x02", "0x03", "0x04"],
+                    "example": "0x01"
+                  },
+                  "orderId": {
+                    "type": "string",
+                    "description": "B端用户提现订单号",
+                    "maxLength": 100,
+                    "pattern": "^[a-zA-Z0-9]+$",
+                    "example": "ORDER1757184370806"
+                  },
+                  "remark": {
+                    "type": "string",
+                    "description": "提现备注信息",
+                    "maxLength": 500
+                  }
+                }
+              },
+              "example": {
+                "uid": "withdrawaluser001",
+                "targetAddress": "0x742d35Cc6634C0532925a3b8D000000000000001",
+                "amount": "50000000000000000",
+                "chainId": "97",
+                "tokenId": "0x01",
+                "orderId": "ORDER1757184370806",
+                "remark": "用户提现申请"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "提现申请成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiResponse"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "data": {
+                          "type": "object",
+                          "properties": {
+                            "withdrawalId": {
+                              "type": "string",
+                              "description": "提现申请唯一ID（UUIDv7格式）",
+                              "example": "01HJQM7K8P9Q2R3S4T5U6V7W8X"
+                            },
+                            "estimateAmount": {
+                              "type": "string",
+                              "description": "预估到账金额（扣除手续费后的最小单位）",
+                              "example": "48750000000000000"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "参数错误",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "服务器内部错误",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/order/create": {
+      "post": {
+        "tags": ["业务接口"],
+        "summary": "创建支付订单",
+        "description": "企业创建支付订单，系统监听指定用户的钱包地址，当收到支付时自动通知企业。",
+        "security": [
+          {
+            "ApiKeyAuth": [],
+            "SignatureAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["orderId", "uid", "orderDetails", "requestAmount", "tokenId", "supportedChains", "timeoutMinutes"],
+                "properties": {
+                  "orderId": {
+                    "type": "string",
+                    "description": "企业订单ID",
+                    "maxLength": 100,
+                    "example": "e2e_order_1757006870321"
+                  },
+                  "uid": {
+                    "type": "string",
+                    "description": "用户唯一标识符",
+                    "maxLength": 100,
+                    "pattern": "^[a-zA-Z0-9]+$",
+                    "example": "e2etestuser001"
+                  },
+                  "orderDetails": {
+                    "type": "object",
+                    "required": ["title"],
+                    "properties": {
+                      "title": {
+                        "type": "string",
+                        "description": "订单标题",
+                        "maxLength": 200,
+                        "example": "E2E测试商品"
+                      },
+                      "description": {
+                        "type": "string",
+                        "description": "订单描述",
+                        "maxLength": 1000
+                      },
+                      "productName": {
+                        "type": "string",
+                        "description": "商品名称",
+                        "maxLength": 200,
+                        "example": "E2E测试商品"
+                      },
+                      "quantity": {
+                        "type": "integer",
+                        "description": "商品数量",
+                        "minimum": 1,
+                        "example": 1
+                      },
+                      "price": {
+                        "type": "string",
+                        "description": "价格",
+                        "example": "0.05"
+                      }
+                    }
+                  },
+                  "requestAmount": {
+                    "type": "string",
+                    "description": "请求支付金额（18位小数精度）",
+                    "example": "50000000000000000"
+                  },
+                  "tokenId": {
+                    "type": "string",
+                    "description": "支付通证类型",
+                    "enum": ["0x01", "0x02", "0x03", "0x04"],
+                    "example": "0x01"
+                  },
+                  "supportedChains": {
+                    "type": "array",
+                    "description": "支持的区块链网络ID数组",
+                    "items": {
+                      "type": "string",
+                      "enum": ["97", "714", "60", "195", "1"]
+                    },
+                    "example": ["97"]
+                  },
+                  "timeoutMinutes": {
+                    "type": "integer",
+                    "description": "订单超时时间（分钟）",
+                    "minimum": 1,
+                    "maximum": 1440,
+                    "example": 30
+                  }
+                }
+              },
+              "example": {
+                "orderId": "e2e_order_1757006870321",
+                "uid": "e2etestuser001",
+                "orderDetails": {
+                  "title": "E2E测试商品",
+                  "productName": "E2E测试商品",
+                  "quantity": 1,
+                  "price": "0.05"
+                },
+                "requestAmount": "50000000000000000",
+                "tokenId": "0x01",
+                "supportedChains": ["97"],
+                "timeoutMinutes": 30
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "订单创建成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "参数错误",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/health": {
+      "get": {
+        "tags": ["系统接口"],
+        "summary": "健康检查",
+        "description": "检查系统运行状态",
+        "responses": {
+          "200": {
+            "description": "系统运行正常",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "系统服务异常",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/info": {
+      "get": {
+        "tags": ["系统接口"],
+        "summary": "系统信息",
+        "description": "获取系统基本信息",
+        "responses": {
+          "200": {
+            "description": "系统信息查询成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

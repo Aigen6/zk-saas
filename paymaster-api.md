@@ -111,8 +111,11 @@ X-ZKPay-Enterprise: enterprise_id
 
 ## 服务端点
 
-- **本地开发环境**: `http://localhost:3000/api/external`
-- **生产环境**: `https://frontend.priswap.network/api/external`
+- **本地开发环境**: `http://localhost:3000/api`
+- **生产环境**: `https://payment.zkpay.network/api`
+- **Swagger文档**: `/api/docs`
+- **健康检查**: `/api/health`
+- **系统信息**: `/api/info`
 
 ## 认证方式
 
@@ -121,7 +124,7 @@ X-ZKPay-Enterprise: enterprise_id
 所有B端用户接口都需要在请求头中包含API密钥：
 
 ```http
-X-PAYMASTER-APIKEY: your_api_key_here
+X-Paymaster-ApiKey: your_api_key_here
 ```
 
 **获取API凭证**：
@@ -130,7 +133,9 @@ X-PAYMASTER-APIKEY: your_api_key_here
 - API KEY用于接口认证
 - API Secret用于数字签名计算
 
-**当前测试APIKEY**: `test`（仅用于测试环境）
+**获取API凭证方式**：
+1. 运行企业注册接口获得正式凭证
+2. 查看 `.enterprise-state.json` 文件获取已注册的凭证
 
 ### 管理端接口认证
 
@@ -243,10 +248,10 @@ apiKey=test_api_key&apiSecret=test_api_secret&nonce=3f8e2a1b9c4d7e6f&timestamp=1
 #### 请求Header示例
 
 ```http
-X-PAYMASTER-APIKEY: test_api_key
-X-PAYMASTER-TIMESTAMP: 1703123456789
-X-PAYMASTER-NONCE: 3f8e2a1b9c4d7e6f
-X-PAYMASTER-SIGNATURE: base64-encoded-signature-string
+X-Paymaster-ApiKey: ak_e6cb101bb435dc6e3f209ad3d650afb176425175caaeaf70eb1cbd8ab9dff543
+X-Paymaster-Timestamp: 1703123456789
+X-Paymaster-Nonce: 3f8e2a1b9c4d7e6f
+X-Paymaster-Signature: base64-encoded-signature-string
 Content-Type: application/json
 ```
 
@@ -371,16 +376,8 @@ X-Paymaster-Signature: Base64EncodedSignature
   "timestamp": "2024-12-20T10:15:00.000Z",
   "data": {
     "orderNo": "ORDER_20241220_001",
-    "orderDetails": {
-      "title": "VIP会员充值",
-      "description": "购买1个月VIP会员服务", 
-      "productId": "VIP_MONTHLY",
-      "productName": "VIP会员（月度）",
-      "quantity": 1,
-      "unitPrice": "10000000000000000000"
-    },
-    "expectedAmount": "10000000000000000000",
-    "actualAmount": "10000000000000000000",
+    "expectedAmount": "50000000000000000",
+    "actualAmount": "50000000000000000",
     "paidAt": "2024-12-20T10:15:00.000Z",
     "uid": "user12345",
     "txHash": "0xabc123def456ghi789jkl012mno345pqr678stu901vwx234yzab567cdef890",
@@ -397,7 +394,6 @@ X-Paymaster-Signature: Base64EncodedSignature
 **字段说明**：
 
 - `orderNo`: 企业自定义订单号
-- `orderDetails`: 完整的订单详情信息
 - `expectedAmount`: 订单要求的支付金额（wei值）
 - `actualAmount`: 实际收到的支付金额（wei值）
 - `paidAt`: 支付完成时间
@@ -407,8 +403,6 @@ X-Paymaster-Signature: Base64EncodedSignature
 
 - **deposit**: 用户向专属钱包地址转账（普通充值）
 - **order_payment**: 用户完成订单支付（充值匹配到待支付订单）
-- **withdraw**: 用户提现处理完成（暂未实现）
-- **collection**: 系统自动归集用户钱包资产到收款池（暂未实现）
 
 **重要特性**：
 
@@ -532,81 +526,7 @@ X-Paymaster-Signature: Base64EncodedSignature
 - `confirmations`: 当前确认数
 - `confirmedAt`: 交易确认时间
 
-### 2. 提现通知 (withdraw)
-
-**触发条件**：用户提现处理完成时发送
-
-**通知数据**：
-
-```json
-{
-  "uid": "user12345",
-  "type": "withdraw",
-  "amount": "97500000000000000000",
-  "tokenId": "0x01",
-  "uuid": "0xdef123456789abcdef123456789abcdef123456789abcdef123456789abcdef12",
-  "chainId": "60",
-  "timestamp": 1703123456789,
-  "orderNo": "ORDER20241201001",
-  "withdrawInfo": {
-    "requestAmount": "100000000000000000000",
-    "actualAmount": "97500000000000000000",
-    "fee": "2500000000000000000",
-    "targetAddress": "0x742d35Cc6565C42c2b50f2F3B96F67a92D4dE0D7",
-    "fromPool": "0x9876543210987654321098765432109876543210",
-    "status": "completed",
-    "blockHeight": 18500001,
-    "confirmations": 12
-  }
-}
-```
-
-**字段说明**：
-
-- `orderNo`: B端用户提现订单号
-- `withdrawInfo.requestAmount`: 原始申请金额
-- `withdrawInfo.actualAmount`: 实际到账金额
-- `withdrawInfo.fee`: 手续费
-- `withdrawInfo.targetAddress`: 用户目标地址
-- `withdrawInfo.fromPool`: 提现池地址
-- `withdrawInfo.status`: 提现状态
-
-### 3. 归集通知 (collection)
-
-**触发条件**：系统自动归集用户钱包资产时发送
-
-**通知数据**：
-
-```json
-{
-  "uid": "user12345",
-  "type": "collection",
-  "amount": "15000000000000000000",
-  "tokenId": "0x01",
-  "uuid": "0xghi789jkl012mno345pqr678stu901vwx234yzab567cdef890abc123def456",
-  "chainId": "60",
-  "timestamp": 1703123456789,
-  "collectionInfo": {
-    "fromAddress": "0x1234567890123456789012345678901234567890",
-    "toAddress": "0x5555666677778888999900001111222233334444",
-    "triggerReason": "amount_threshold",
-    "strategyId": "strategy_001",
-    "blockHeight": 18500002,
-    "confirmations": 12,
-    "batchId": "batch_20241220_001"
-  }
-}
-```
-
-**字段说明**：
-
-- `collectionInfo.fromAddress`: 用户专属钱包地址
-- `collectionInfo.toAddress`: 收款池地址
-- `collectionInfo.triggerReason`: 触发原因：amount_threshold/time_threshold
-- `collectionInfo.strategyId`: 归集策略ID
-- `collectionInfo.batchId`: 批次ID（如果是批量归集）
-
-### 4. 订单支付通知 (order_payment)
+### 2. 订单支付通知 (order_payment)
 
 **触发条件**：用户完成订单支付时发送（充值金额匹配到待支付订单）
 
@@ -619,12 +539,7 @@ X-Paymaster-Signature: Base64EncodedSignature
   "data": {
     "orderNo": "ORDER_20241220_001",
     "orderDetails": {
-      "title": "VIP会员充值",
-      "description": "购买1个月VIP会员服务",
-      "productId": "VIP_MONTHLY",
-      "productName": "VIP会员（月度）",
-      "quantity": 1,
-      "unitPrice": "10000000000000000000"
+      "title": "商品订单"
     },
     "expectedAmount": "10000000000000000000",
     "actualAmount": "10000000000000000000",
@@ -1190,6 +1105,7 @@ openssl rsa -in enterprise_private_key.pem -pubout -out enterprise_public_key.pe
 - **3.5** 查询提现记录 `GET /management/withdrawal-records`
 - **3.6** 查询自动归集配置 `GET /management/auto-collection-config`
 - **3.7** 查询归集记录 `GET /management/collection-records`
+- **3.8** 查询转账记录 `GET /management/transfer-records`
 
 ### 4. 管理端接口 👨‍💼
 
@@ -1202,6 +1118,7 @@ openssl rsa -in enterprise_private_key.pem -pubout -out enterprise_public_key.pe
 - **4.5** 查询企业审计日志 `GET /admin/enterprises/{enterpriseId}/audit-logs`
 - **4.6** 查询管理员操作日志 `GET /admin/operation-logs`
 - **4.7** 获取审计统计信息 `GET /admin/audit-statistics`
+- **4.8** 查询所有转账记录 `GET /admin/transfer-records`
 
 ---
 
@@ -1914,7 +1831,7 @@ GET /enterprise/status/550e8400-e29b-41d4-a716-446655440000
 
 - **路径**: `POST /deposit/generate-address`
 - **标签**: 充值相关接口
-- **说明**: 为B端用户生成专属的隐私钱包地址。每个UID在每条链上对应唯一地址，保护用户隐私。
+- **说明**: 为B端用户生成专属的隐私钱包地址。每个UID在每条链上对应唯一地址，保护用户隐私。**同时支持地址查询功能**：如果地址已存在则返回现有地址，如果不存在则创建新地址。
 
 ### 隐私收款特性
 
@@ -1927,10 +1844,11 @@ GET /enterprise/status/550e8400-e29b-41d4-a716-446655440000
 
 ### 重要特性
 
-- 同一UID在同一链上只会生成一个地址，重复请求返回已存在地址
-- 地址生成后立即激活自动归集策略
-- 支持原生代币（ETH、BNB、TRX）和标准代币（USDT、USDC等）
-- 使用原子操作防止并发创建重复地址
+- **地址查询功能**: 同一UID在同一链上只会生成一个地址，重复请求返回已存在地址
+- **智能生成/查询**: 如果地址已存在则返回现有地址，如果不存在则创建新地址
+- **自动归集激活**: 地址生成后立即激活自动归集策略
+- **全通证支持**: 支持原生代币（ETH、BNB、TRX）和标准代币（USDT、USDC等）
+- **并发安全**: 使用原子操作防止并发创建重复地址
 
 ### 支持的区块链网络
 
@@ -1972,7 +1890,16 @@ GET /enterprise/status/550e8400-e29b-41d4-a716-446655440000
 
 ### 请求示例
 
-**生成Ethereum地址**：
+**生成/查询Ethereum地址**：
+
+```json
+{
+  "uid": "user12345",
+  "chainId": "60"
+}
+```
+
+**查询特定UID的地址**（如果地址不存在会自动创建）：
 
 ```json
 {
@@ -2012,7 +1939,7 @@ GET /enterprise/status/550e8400-e29b-41d4-a716-446655440000
 
 **成功响应 (200)**：
 
-**Ethereum地址生成示例**：
+**Ethereum地址生成/查询示例**：
 
 ```json
 {
@@ -2180,22 +2107,22 @@ GET /enterprise/status/550e8400-e29b-41d4-a716-446655440000
 | amount        | string | ✓   | 提现金额，必须为正整数字符串（18位小数精度）：`<br>`- 例如USDT：1000000000000000000 表示 1 USDT`<br>`- 例如WETH：500000000000000000 表示 0.5 WETH`<br>`- 系统自动转换为目标链的原生小数位格式`<br>`- 不支持小数点格式              |
 | chainId       | string | ✓   | 目标区块链网络ID（SLIP44标准），必填参数，用户必须明确指定提现到哪个网络：`<br>`- "60": Ethereum主网`<br>`- "714": BSC主网`<br>`- "195": TRON主网`<br>`- "0": Bitcoin主网`<br>`注意：targetAddress格式必须与所选网络匹配         |
 | tokenId       | string | ✓   | 通证标识符，使用统一的十六进制标识符：`<br>`- 0x01: USDT`<br>`- 0x02: USDC`<br>`- 0x03: WETH`<br>`- 0x04: wBTC                                                                                                                     |
-| orderNo       | string | ✓   | B端用户提现订单号，用于标识B端用户系统的提现请求，只能包含字母和数字，最长100字符                                                                                                                                                          |
+| orderId       | string | ✓   | B端用户提现订单号，用于标识B端用户系统的提现请求，只能包含字母和数字，最长100字符                                                                                                                                                          |
 | remark        | string | -    | 提现备注信息，可选字段，最长500字符                                                                                                                                                                                                        |
 
 ### 请求示例
 
-  **BSC测试网BNB提现（0.03 BNB）**：
+  **BSC测试网BNB提现（0.05 BNB）**：
 
   ```json
   {
-    "uid": "e2etestuser001",
-    "targetAddress": "0x742d35Cc6565C42c2b50f2F3B96F67a92D4dE0D7",
-    "amount": "30000000000000000",
+    "uid": "withdrawaluser001",
+    "targetAddress": "0x742d35Cc6634C0532925a3b8D000000000000001",
+    "amount": "50000000000000000",
     "chainId": "97",
     "tokenId": "0x01",
-    "orderNo": "wd_1757006870321_e2etestuser001",
-    "remark": "E2E测试提现申请"
+    "orderId": "ORDER1757184370806",
+    "remark": "用户提现申请"
   }
   ```
 
@@ -2203,12 +2130,12 @@ GET /enterprise/status/550e8400-e29b-41d4-a716-446655440000
 
   ```json
   {
-    "uid": "e2etestuser001",
-    "targetAddress": "0x742d35Cc6634C0532925a3b8D0000000000000000",
+    "uid": "withdrawaluser001",
+    "targetAddress": "0x742d35Cc6634C0532925a3b8D000000000000001",
     "amount": "500000000000000000",
     "chainId": "714",
     "tokenId": "0x01",
-    "orderNo": "wd_1757006870322_e2etestuser001"
+    "orderId": "ORDER1757006870322"
   }
   ```
 
@@ -2221,7 +2148,7 @@ GET /enterprise/status/550e8400-e29b-41d4-a716-446655440000
   "amount": "25000000000000000000",
   "chainId": "195",
   "tokenId": "0x01",
-  "orderNo": "ORDER20241201003"
+  "orderId": "ORDER20241201003"
 }
 ```
 
@@ -2234,7 +2161,7 @@ GET /enterprise/status/550e8400-e29b-41d4-a716-446655440000
   "amount": "500000000000000000",
   "chainId": "60",
   "tokenId": "0x03",
-  "orderNo": "ORDER20241201004"
+  "orderId": "ORDER20241201004"
 }
 ```
 
@@ -2349,48 +2276,24 @@ GET /enterprise/status/550e8400-e29b-41d4-a716-446655440000
 | ----------- | ------- | ---- | ---------------------- |
 | title       | string  | ✓   | 订单标题，最长200字符  |
 | description | string  | -    | 订单描述，最长1000字符 |
-| productId   | string  | -    | 商品ID，最长100字符    |
-| productName | string  | -    | 商品名称，最长200字符  |
-| quantity    | integer | -    | 商品数量，默认1        |
-| unitPrice   | string  | -    | 单价（最小单位）       |
+| *           | any     | -    | 其他自定义字段（可选） |
+
+**说明**：`orderDetails`是一个自由格式的对象，企业可以根据业务需要添加任意字段。系统会原样存储并在Webhook通知中返回。
 
 ### 请求示例
 
-**创建BNB支付订单**：
+**创建支付订单示例**：
 
 ```json
 {
-  "orderId": "e2e_order_1757006870321",
-  "uid": "e2etestuser001",
+  "orderId": "ORDER_20241220_001",
+  "uid": "user12345",
   "orderDetails": {
-    "title": "E2E测试商品",
-    "productName": "E2E测试商品",
-    "quantity": 1,
-    "price": "0.05"
+    "title": "商品订单"
   },
   "requestAmount": "50000000000000000",
   "tokenId": "0x01",
-  "supportedChains": ["97"],
-  "timeoutMinutes": 30
-}
-```
-
-**创建多链支持的BNB订单**：
-
-```json
-{
-  "orderId": "e2e_order_1757006816445",
-  "uid": "e2etestuser001",
-  "orderDetails": {
-    "title": "E2E测试商品",
-    "description": "用于E2E测试的订单",
-    "productName": "E2E测试商品",
-    "quantity": 1,
-    "price": "0.05"
-  },
-  "requestAmount": "50000000000000000",
-  "tokenId": "0x01",
-  "supportedChains": ["97"],
+  "supportedChains": ["714"],
   "timeoutMinutes": 30
 }
 ```
@@ -2466,12 +2369,7 @@ GET /enterprise/status/550e8400-e29b-41d4-a716-446655440000
   "data": {
     "orderNo": "ORDER_20241220_001",
     "orderDetails": {
-      "title": "VIP会员充值",
-      "description": "购买1个月VIP会员服务",
-      "productId": "VIP_MONTHLY",
-      "productName": "VIP会员（月度）",
-      "quantity": 1,
-      "unitPrice": "10000000000000000000"
+      "title": "商品订单"
     },
     "expectedAmount": "10000000000000000000",
     "actualAmount": "10000000000000000000",
@@ -2769,12 +2667,7 @@ GET /order/status/ORDER_20241220_001
     "orderStatus": "pending",
     "uid": "user12345",
     "orderDetails": {
-      "title": "VIP会员充值",
-      "description": "购买1个月VIP会员服务",
-      "productId": "VIP_MONTHLY",
-      "productName": "VIP会员（月度）",
-      "quantity": 1,
-      "unitPrice": "10000000"
+      "title": "商品订单"
     },
     "requestAmount": "10000000",
     "tokenId": "0x01",
@@ -2806,12 +2699,7 @@ GET /order/status/ORDER_20241220_001
     "orderStatus": "paid",
     "uid": "user12345",
     "orderDetails": {
-      "title": "VIP会员充值",
-      "description": "购买1个月VIP会员服务",
-      "productId": "VIP_MONTHLY",
-      "productName": "VIP会员（月度）",
-      "quantity": 1,
-      "unitPrice": "10000000"
+      "title": "商品订单"
     },
     "requestAmount": "10000000",
     "tokenId": "0x01",
@@ -2846,8 +2734,7 @@ GET /order/status/ORDER_20241220_001
     "orderStatus": "expired",
     "uid": "user12345",
     "orderDetails": {
-      "title": "VIP会员充值",
-      "productId": "VIP_MONTHLY"
+      "title": "商品订单"
     },
     "requestAmount": "10000000",
     "tokenId": "0x01",
@@ -3258,6 +3145,285 @@ GET /management/withdrawal-records?status=2&startTime=2024-12-01T00:00:00Z&endTi
   "timestamp": 1703123456789
 }
 ```
+
+## 3.8 查询转账记录
+
+### 接口信息
+
+- **路径**: `GET /management/transfer-records`
+- **说明**: 查询企业的转账记录，包括自动归集转账和手动转账。B端用户只能查询自己企业的记录，SaaS管理员可以查询所有企业的记录。
+
+### 权限说明
+
+- **B端用户**: 需要API Key认证，只能查询自己企业的转账记录
+- **SaaS管理员**: 需要管理员Token认证，可以查询所有企业的转账记录
+
+### 请求参数
+
+| 参数名       | 类型    | 必填 | 说明                                                    |
+| ------------ | ------- | ---- | ------------------------------------------------------- |
+| enterpriseId | string  | -    | 企业ID筛选（仅管理员可用，B端用户自动使用当前企业ID）   |
+| uid          | string  | -    | 用户ID筛选                                              |
+| orderNo      | string  | -    | 订单号筛选                                              |
+| tokenId      | string  | -    | 通证类型筛选：0x01(USDT)、0x02(USDC)、0x03(WETH)等     |
+| chainId      | string  | -    | 链ID筛选：60(Ethereum)、714(BSC)、195(TRON)等          |
+| status       | string  | -    | 状态筛选：pending/signature_verified/executing/completed/failed/cancelled |
+| transferType | string  | -    | 转账类型筛选：collection/manual/batch                   |
+| startTime    | string  | -    | 开始时间（ISO 8601格式）                                |
+| endTime      | string  | -    | 结束时间（ISO 8601格式）                                |
+| minAmount    | string  | -    | 最小金额筛选（18位小数精度）                            |
+| maxAmount    | string  | -    | 最大金额筛选（18位小数精度）                            |
+| page         | integer | -    | 页码，默认1                                             |
+| pageSize     | integer | -    | 每页数量，默认20，最大100                               |
+
+### 请求示例
+
+**B端用户查询自己的转账记录**：
+
+```http
+GET /management/transfer-records?tokenId=0x01&status=completed&page=1&pageSize=20
+X-PAYMASTER-APIKEY: your_api_key_here
+X-PAYMASTER-TIMESTAMP: 1703123456789
+X-PAYMASTER-NONCE: abc123def456ghi789
+X-PAYMASTER-SIGNATURE: base64-encoded-signature
+```
+
+**管理员查询所有企业的转账记录**：
+
+```http
+GET /management/transfer-records?enterpriseId=550e8400-e29b-41d4-a716-446655440000&status=failed
+X-ADMIN-TOKEN: your_admin_token_here
+X-ADMIN-ROLE: super_admin
+```
+
+**管理员查询特定时间段的大额转账**：
+
+```http
+GET /management/transfer-records?minAmount=10000000000000000000000&startTime=2024-12-01T00:00:00Z&endTime=2024-12-31T23:59:59Z
+X-ADMIN-TOKEN: your_admin_token_here
+X-ADMIN-ROLE: super_admin
+```
+
+### 响应格式
+
+**成功响应 (200)**：
+
+```json
+{
+  "success": true,
+  "data": {
+    "records": [
+      {
+        "transferId": "transfer_123456789",
+        "orderNo": "TXN_20241220_001",
+        "enterpriseId": "550e8400-e29b-41d4-a716-446655440000",
+        "enterpriseName": "示例科技有限公司",
+        "uid": "user12345",
+        "transferType": "collection",
+        "tokenId": "0x01",
+        "tokenSymbol": "USDT",
+        "chainId": "60",
+        "chainName": "Ethereum主网",
+        "fromAddress": "0x1234567890123456789012345678901234567890",
+        "toAddress": "0x9876543210987654321098765432109876543210",
+        "requestAmount": "10000000000000000000000",
+        "actualAmount": "9998500000000000000000",
+        "feeAmount": "1500000000000000000",
+        "zkpayDepositId": "zkpay_dep_456789",
+        "zkpayCheckId": "zkpay_check_789012",
+        "status": "completed",
+        "statusText": "已完成",
+        "createdAt": "2024-12-20T10:00:00Z",
+        "signatureVerifiedAt": "2024-12-20T10:01:00Z",
+        "executedAt": "2024-12-20T10:05:00Z",
+        "completedAt": "2024-12-20T10:15:00Z",
+        "txHash": "0xabc123def456ghi789jkl012mno345pqr678stu901vwx234yzab567cdef890",
+        "blockNumber": 18500000,
+        "confirmations": 12,
+        "webhookSent": true,
+        "webhookRetryCount": 0,
+        "errorMessage": null,
+        "remark": "自动归集转账"
+      },
+      {
+        "transferId": "transfer_987654321",
+        "orderNo": "TXN_20241220_002",
+        "enterpriseId": "550e8400-e29b-41d4-a716-446655440000",
+        "enterpriseName": "示例科技有限公司",
+        "uid": "user67890",
+        "transferType": "manual",
+        "tokenId": "0x02",
+        "tokenSymbol": "USDC",
+        "chainId": "714",
+        "chainName": "BSC主网",
+        "fromAddress": "0xabcdefabcdefabcdefabcdefabcdefabcdefabcdef",
+        "toAddress": "0xfedcbafedcbafedcbafedcbafedcbafedcbafedcba",
+        "requestAmount": "5000000000000000000000",
+        "actualAmount": "0",
+        "feeAmount": "0",
+        "zkpayDepositId": null,
+        "zkpayCheckId": null,
+        "status": "failed",
+        "statusText": "失败",
+        "createdAt": "2024-12-20T11:00:00Z",
+        "signatureVerifiedAt": "2024-12-20T11:01:00Z",
+        "executedAt": "2024-12-20T11:05:00Z",
+        "completedAt": null,
+        "txHash": null,
+        "blockNumber": null,
+        "confirmations": 0,
+        "webhookSent": true,
+        "webhookRetryCount": 3,
+        "errorMessage": "ZKPay服务暂时不可用，请稍后重试",
+        "remark": "手动转账失败"
+      }
+    ],
+    "pagination": {
+      "page": 1,
+      "pageSize": 20,
+      "total": 156,
+      "totalPages": 8
+    },
+    "statistics": {
+      "totalAmount": "850000000000000000000000",
+      "totalFee": "12500000000000000000",
+      "successCount": 142,
+      "failedCount": 14,
+      "successRate": "91.03%",
+      "avgCompletionTime": "8.5分钟"
+    }
+  },
+  "message": "查询成功",
+  "timestamp": 1703123456789
+}
+```
+
+### 响应字段说明
+
+| 字段名                       | 类型        | 说明                                                          |
+| ---------------------------- | ----------- | ------------------------------------------------------------- |
+| success                      | boolean     | 请求是否成功                                                  |
+| data.records                 | array       | 转账记录列表                                                  |
+| data.records[].transferId    | string      | 转账记录唯一ID                                                |
+| data.records[].orderNo       | string      | 转账订单号                                                    |
+| data.records[].enterpriseId  | string      | 企业ID                                                        |
+| data.records[].enterpriseName| string      | 企业名称（仅管理员查询时返回）                                |
+| data.records[].uid           | string      | 用户ID                                                        |
+| data.records[].transferType  | string      | 转账类型：collection(自动归集)/manual(手动)/batch(批量)       |
+| data.records[].tokenId       | string      | 通证ID                                                        |
+| data.records[].tokenSymbol   | string      | 通证符号                                                      |
+| data.records[].chainId       | string      | 链ID                                                          |
+| data.records[].chainName     | string      | 链名称                                                        |
+| data.records[].fromAddress   | string      | 转出地址                                                      |
+| data.records[].toAddress     | string      | 转入地址                                                      |
+| data.records[].requestAmount | string      | 请求转账金额（18位小数精度）                                  |
+| data.records[].actualAmount  | string      | 实际转账金额（18位小数精度）                                  |
+| data.records[].feeAmount     | string      | 手续费金额（18位小数精度）                                    |
+| data.records[].zkpayDepositId| string/null | ZKPay充值ID                                                   |
+| data.records[].zkpayCheckId  | string/null | ZKPay支票ID                                                   |
+| data.records[].status        | string      | 转账状态                                                      |
+| data.records[].statusText    | string      | 状态描述                                                      |
+| data.records[].createdAt     | string      | 创建时间                                                      |
+| data.records[].signatureVerifiedAt | string/null | 签名验证时间                                           |
+| data.records[].executedAt    | string/null | 执行时间                                                      |
+| data.records[].completedAt   | string/null | 完成时间                                                      |
+| data.records[].txHash        | string/null | 交易哈希                                                      |
+| data.records[].blockNumber   | integer/null| 区块高度                                                      |
+| data.records[].confirmations | integer     | 确认数                                                        |
+| data.records[].webhookSent   | boolean     | 是否已发送Webhook通知                                         |
+| data.records[].webhookRetryCount | integer | Webhook重试次数                                               |
+| data.records[].errorMessage  | string/null | 错误信息（失败时）                                            |
+| data.records[].remark        | string/null | 备注信息                                                      |
+| data.pagination              | object      | 分页信息                                                      |
+| data.pagination.page         | integer     | 当前页码                                                      |
+| data.pagination.pageSize     | integer     | 每页数量                                                      |
+| data.pagination.total        | integer     | 总记录数                                                      |
+| data.pagination.totalPages   | integer     | 总页数                                                        |
+| data.statistics              | object      | 统计信息                                                      |
+| data.statistics.totalAmount  | string      | 总转账金额（18位小数精度）                                    |
+| data.statistics.totalFee     | string      | 总手续费（18位小数精度）                                      |
+| data.statistics.successCount | integer     | 成功转账数量                                                  |
+| data.statistics.failedCount  | integer     | 失败转账数量                                                  |
+| data.statistics.successRate  | string      | 成功率百分比                                                  |
+| data.statistics.avgCompletionTime | string  | 平均完成时间                                                  |
+| message                      | string      | 操作结果说明                                                  |
+| timestamp                    | integer     | 响应时间戳（毫秒）                                            |
+
+### 转账状态说明
+
+| 状态值              | 状态描述     | 说明                                   |
+| ------------------- | ------------ | -------------------------------------- |
+| pending             | 待处理       | 转账订单已创建，等待签名验证           |
+| signature_verified  | 签名已验证   | 签名验证通过，等待执行                 |
+| executing           | 执行中       | 正在通过ZKPay执行转账                  |
+| completed           | 已完成       | 转账成功完成，资金已到账               |
+| failed              | 失败         | 转账失败，可能需要人工干预             |
+| cancelled           | 已取消       | 转账订单被取消                         |
+
+### 转账类型说明
+
+| 类型值     | 类型描述   | 说明                                   |
+| ---------- | ---------- | -------------------------------------- |
+| collection | 自动归集   | 系统自动执行的资产归集转账             |
+| manual     | 手动转账   | 管理员手动发起的转账                   |
+| batch      | 批量转账   | 批量处理的多笔转账                     |
+
+### 错误响应
+
+**权限不足 (403)**：
+
+```json
+{
+  "success": false,
+  "errorCode": 40301,
+  "message": "权限不足，无法查询指定企业的转账记录",
+  "timestamp": 1703123456789
+}
+```
+
+**参数错误 (400)**：
+
+```json
+{
+  "success": false,
+  "errorCode": 10001,
+  "message": "时间范围参数错误，结束时间不能早于开始时间",
+  "timestamp": 1703123456789
+}
+```
+
+**企业不存在 (404)**：
+
+```json
+{
+  "success": false,
+  "errorCode": 20001,
+  "message": "指定的企业不存在",
+  "timestamp": 1703123456789
+}
+```
+
+### 使用场景
+
+**B端用户场景**：
+- 查询自己企业的资产归集转账记录
+- 监控转账状态和完成情况
+- 分析转账费用和成功率
+- 排查转账失败问题
+
+**SaaS管理员场景**：
+- 监控所有企业的转账活动
+- 分析系统整体转账性能
+- 排查跨企业转账问题
+- 生成转账统计报告
+- 审计高风险转账操作
+
+### 性能优化建议
+
+- **时间范围**: 建议查询时间范围不超过30天，避免查询超大数据集
+- **分页查询**: 使用合适的分页大小，建议每页20-50条记录
+- **索引优化**: 系统已对常用查询字段建立索引，提高查询性能
+- **缓存机制**: 统计信息会被缓存5分钟，减少重复计算开销
 
 ---
 
@@ -3820,6 +3986,245 @@ targetAddress + salt
   "timestamp": 1703123456789
 }
 ```
+
+## 4.8 查询所有转账记录
+
+### 接口信息
+
+- **路径**: `GET /admin/transfer-records`
+- **说明**: SaaS管理员查询所有企业的转账记录，用于系统监控和审计
+- **权限要求**: `super_admin` 或 `read_only_admin`
+
+### 请求参数
+
+| 参数名       | 类型    | 必填 | 说明                                                    |
+| ------------ | ------- | ---- | ------------------------------------------------------- |
+| enterpriseId | string  | -    | 企业ID筛选                                              |
+| enterpriseName | string | -    | 企业名称筛选（模糊匹配）                               |
+| uid          | string  | -    | 用户ID筛选                                              |
+| orderNo      | string  | -    | 订单号筛选                                              |
+| tokenId      | string  | -    | 通证类型筛选：0x01(USDT)、0x02(USDC)、0x03(WETH)等     |
+| chainId      | string  | -    | 链ID筛选：60(Ethereum)、714(BSC)、195(TRON)等          |
+| status       | string  | -    | 状态筛选：pending/signature_verified/executing/completed/failed/cancelled |
+| transferType | string  | -    | 转账类型筛选：collection/manual/batch                   |
+| riskLevel    | string  | -    | 风险等级筛选：low/medium/high/critical                  |
+| startTime    | string  | -    | 开始时间（ISO 8601格式）                                |
+| endTime      | string  | -    | 结束时间（ISO 8601格式）                                |
+| minAmount    | string  | -    | 最小金额筛选（18位小数精度）                            |
+| maxAmount    | string  | -    | 最大金额筛选（18位小数精度）                            |
+| sortBy       | string  | -    | 排序字段：createdAt/amount/completedAt，默认createdAt   |
+| sortOrder    | string  | -    | 排序方向：asc/desc，默认desc                            |
+| page         | integer | -    | 页码，默认1                                             |
+| pageSize     | integer | -    | 每页数量，默认20，最大100                               |
+
+### 请求示例
+
+**查询所有失败的转账记录**：
+
+```http
+GET /admin/transfer-records?status=failed&sortBy=createdAt&sortOrder=desc
+X-ADMIN-TOKEN: your_admin_token_here
+X-ADMIN-ROLE: super_admin
+```
+
+**查询特定企业的大额转账**：
+
+```http
+GET /admin/transfer-records?enterpriseId=550e8400-e29b-41d4-a716-446655440000&minAmount=50000000000000000000000&riskLevel=high
+X-ADMIN-TOKEN: your_admin_token_here
+X-ADMIN-ROLE: super_admin
+```
+
+**查询最近24小时的所有转账**：
+
+```http
+GET /admin/transfer-records?startTime=2024-12-19T10:00:00Z&endTime=2024-12-20T10:00:00Z&page=1&pageSize=50
+X-ADMIN-TOKEN: your_admin_token_here
+X-ADMIN-ROLE: read_only_admin
+```
+
+### 响应示例
+
+**成功响应 (200)**：
+
+```json
+{
+  "success": true,
+  "data": {
+    "records": [
+      {
+        "transferId": "transfer_123456789",
+        "orderNo": "TXN_20241220_001",
+        "enterpriseId": "550e8400-e29b-41d4-a716-446655440000",
+        "enterpriseName": "示例科技有限公司",
+        "enterpriseContactEmail": "admin@example.com",
+        "uid": "user12345",
+        "transferType": "collection",
+        "tokenId": "0x01",
+        "tokenSymbol": "USDT",
+        "chainId": "60",
+        "chainName": "Ethereum主网",
+        "fromAddress": "0x1234567890123456789012345678901234567890",
+        "toAddress": "0x9876543210987654321098765432109876543210",
+        "requestAmount": "100000000000000000000000",
+        "actualAmount": "99985000000000000000000",
+        "feeAmount": "15000000000000000000",
+        "zkpayDepositId": "zkpay_dep_456789",
+        "zkpayCheckId": "zkpay_check_789012",
+        "status": "completed",
+        "statusText": "已完成",
+        "riskLevel": "high",
+        "riskReason": "大额转账：超过10万USDT",
+        "createdAt": "2024-12-20T10:00:00Z",
+        "signatureVerifiedAt": "2024-12-20T10:01:00Z",
+        "executedAt": "2024-12-20T10:05:00Z",
+        "completedAt": "2024-12-20T10:15:00Z",
+        "txHash": "0xabc123def456ghi789jkl012mno345pqr678stu901vwx234yzab567cdef890",
+        "blockNumber": 18500000,
+        "confirmations": 12,
+        "webhookSent": true,
+        "webhookRetryCount": 0,
+        "errorMessage": null,
+        "remark": "自动归集转账",
+        "operatorInfo": {
+          "operatorType": "system",
+          "operatorId": "auto_collection_service",
+          "ipAddress": "10.0.1.100"
+        }
+      },
+      {
+        "transferId": "transfer_987654321",
+        "orderNo": "TXN_20241220_002",
+        "enterpriseId": "660f9511-f3ac-52e5-b827-557766551111",
+        "enterpriseName": "另一家企业",
+        "enterpriseContactEmail": "contact@another.com",
+        "uid": "user67890",
+        "transferType": "manual",
+        "tokenId": "0x02",
+        "tokenSymbol": "USDC",
+        "chainId": "714",
+        "chainName": "BSC主网",
+        "fromAddress": "0xabcdefabcdefabcdefabcdefabcdefabcdefabcdef",
+        "toAddress": "0xfedcbafedcbafedcbafedcbafedcbafedcbafedcba",
+        "requestAmount": "5000000000000000000000",
+        "actualAmount": "0",
+        "feeAmount": "0",
+        "zkpayDepositId": null,
+        "zkpayCheckId": null,
+        "status": "failed",
+        "statusText": "失败",
+        "riskLevel": "medium",
+        "riskReason": "手动转账失败",
+        "createdAt": "2024-12-20T11:00:00Z",
+        "signatureVerifiedAt": "2024-12-20T11:01:00Z",
+        "executedAt": "2024-12-20T11:05:00Z",
+        "completedAt": null,
+        "txHash": null,
+        "blockNumber": null,
+        "confirmations": 0,
+        "webhookSent": true,
+        "webhookRetryCount": 3,
+        "errorMessage": "ZKPay服务暂时不可用，请稍后重试",
+        "remark": "手动转账失败，需要人工处理",
+        "operatorInfo": {
+          "operatorType": "admin",
+          "operatorId": "admin_001",
+          "ipAddress": "192.168.1.100"
+        }
+      }
+    ],
+    "pagination": {
+      "page": 1,
+      "pageSize": 20,
+      "total": 2856,
+      "totalPages": 143
+    },
+    "statistics": {
+      "totalAmount": "15600000000000000000000000",
+      "totalFee": "234000000000000000000",
+      "successCount": 2654,
+      "failedCount": 202,
+      "successRate": "92.93%",
+      "avgCompletionTime": "12.3分钟",
+      "riskLevelDistribution": {
+        "low": 1200,
+        "medium": 980,
+        "high": 520,
+        "critical": 156
+      },
+      "enterpriseDistribution": {
+        "totalEnterprises": 45,
+        "activeEnterprises": 42,
+        "topEnterprises": [
+          {
+            "enterpriseId": "550e8400-e29b-41d4-a716-446655440000",
+            "enterpriseName": "示例科技有限公司",
+            "transferCount": 456,
+            "totalAmount": "2800000000000000000000000"
+          }
+        ]
+      }
+    }
+  },
+  "message": "查询成功",
+  "timestamp": 1703123456789
+}
+```
+
+### 响应字段说明
+
+除了包含3.8接口的所有字段外，管理员接口还包含以下额外字段：
+
+| 字段名                                    | 类型   | 说明                           |
+| ----------------------------------------- | ------ | ------------------------------ |
+| data.records[].enterpriseContactEmail     | string | 企业联系邮箱                   |
+| data.records[].riskLevel                  | string | 风险等级：low/medium/high/critical |
+| data.records[].riskReason                 | string | 风险评估原因                   |
+| data.records[].operatorInfo               | object | 操作者信息                     |
+| data.records[].operatorInfo.operatorType | string | 操作者类型：system/admin/api   |
+| data.records[].operatorInfo.operatorId   | string | 操作者ID                       |
+| data.records[].operatorInfo.ipAddress    | string | 操作IP地址                     |
+| data.statistics.riskLevelDistribution    | object | 风险等级分布统计               |
+| data.statistics.enterpriseDistribution   | object | 企业分布统计                   |
+
+### 风险等级评估规则
+
+| 风险等级 | 评估条件                                        | 示例                           |
+| -------- | ----------------------------------------------- | ------------------------------ |
+| low      | 小额自动归集转账（< 1000 USDT）                 | 日常用户钱包资产归集           |
+| medium   | 中等金额转账（1000-10000 USDT）或手动转账       | 企业手动转账操作               |
+| high     | 大额转账（10000-100000 USDT）                   | 大额资产归集                   |
+| critical | 超大额转账（> 100000 USDT）或异常行为           | 巨额转账、频繁失败、可疑模式   |
+
+### 使用场景
+
+**系统监控**：
+- 实时监控所有企业的转账活动
+- 识别异常转账模式和可疑行为
+- 监控系统整体性能和稳定性
+
+**风险管控**：
+- 审查高风险和超大额转账
+- 分析转账失败原因和趋势
+- 识别需要人工干预的异常情况
+
+**业务分析**：
+- 统计各企业的转账活跃度
+- 分析不同链和通证的使用情况
+- 生成系统运营报告
+
+**合规审计**：
+- 提供完整的转账审计轨迹
+- 支持监管合规检查
+- 记录所有操作者信息
+
+### 性能和安全注意事项
+
+- **权限控制**: 严格验证管理员权限，只有super_admin和read_only_admin可访问
+- **数据脱敏**: 敏感信息（如完整地址）在必要时进行部分脱敏显示
+- **查询限制**: 大数据量查询时自动应用合理的时间范围和分页限制
+- **审计日志**: 所有管理员查询操作都会被记录到审计日志中
+- **缓存策略**: 统计数据使用缓存机制，减少数据库压力
 
 ## 审计日志操作类型说明
 

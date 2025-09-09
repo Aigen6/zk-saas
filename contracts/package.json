@@ -10,6 +10,15 @@
     "deploy-saas": "hardhat run scripts/deploy-saas-contracts.js",
     "deploy-saas-local": "hardhat run scripts/deploy-saas-contracts.js --network localhost",
     "deploy-saas-goerli": "hardhat run scripts/deploy-saas-contracts.js --network goerli",
+    "deploy-upgradeable": "hardhat run scripts/deploy-upgradeable-factory.js",
+    "deploy-upgradeable-local": "hardhat run scripts/deploy-upgradeable-factory.js --network localhost",
+    "deploy-upgradeable-bsc": "hardhat run scripts/deploy-upgradeable-factory.js --network bsc",
+    "upgrade-factory": "hardhat run scripts/upgrade-factory.js",
+    "upgrade-factory-local": "hardhat run scripts/upgrade-factory.js --network localhost",
+    "upgrade-factory-bsc": "hardhat run scripts/upgrade-factory.js --network bsc",
+    "verify-factory": "hardhat run scripts/verify-factory.js",
+    "verify-factory-local": "hardhat run scripts/verify-factory.js --network localhost",
+    "verify-factory-bsc": "hardhat run scripts/verify-factory.js --network bsc",
     "test-collection": "node scripts/test-collection.js",
     "start": "node lib/TronCollectorManager.js",
     "dev": "NODE_ENV=development node scripts/test-collection.js",
@@ -36,12 +45,14 @@
   "license": "MIT",
   "dependencies": {
     "tronweb": "^5.3.2",
-    "@openzeppelin/contracts": "^5.0.0"
+    "@openzeppelin/contracts": "^5.0.0",
+    "@openzeppelin/contracts-upgradeable": "^5.0.0"
   },
   "devDependencies": {
     "hardhat": "^2.19.0",
     "@nomicfoundation/hardhat-toolbox": "^4.0.0",
     "@nomicfoundation/hardhat-ethers": "^3.0.0",
+    "@openzeppelin/hardhat-upgrades": "^3.0.0",
     "ethers": "^6.8.0",
     "dotenv": "^16.3.1",
     "eslint": "^8.50.0",

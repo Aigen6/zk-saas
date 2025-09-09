@@ -1,0 +1,245 @@
+# =============================================================================
+# ZK SaaS 基础设施服务 Docker Compose 配置
+# =============================================================================
+# 
+# 此文件定义共享的基础设施服务，供所有应用服务使用
+# 包含：PostgreSQL、Redis、NATS、监控服务
+#
+# 使用方法：
+#   docker-compose -f docker-compose.infrastructure.yml up -d
+#
+# =============================================================================
+
+version: '3.8'
+
+services:
+  # =============================================================================
+  # PostgreSQL 主数据库
+  # =============================================================================
+  postgres:
+    image: postgres:15-alpine
+    container_name: zk-infrastructure-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-zk_saas_main}
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres123}
+      POSTGRES_INITDB_ARGS: "--encoding=UTF8 --locale=C"
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./init-scripts:/docker-entrypoint-initdb.d
+      - ./backups:/backups
+    networks:
+      - zk-infrastructure
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-postgres} -d ${POSTGRES_DB:-zk_saas_main}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    deploy:
+      resources:
+        limits:
+          memory: 2G
+          cpus: '1.0'
+        reservations:
+          memory: 512M
+          cpus: '0.5'
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "100m"
+        max-file: "3"
+
+  # =============================================================================
+  # Redis 缓存服务
+  # =============================================================================
+  redis:
+    image: redis:7-alpine
+    container_name: zk-infrastructure-redis
+    restart: unless-stopped
+    ports:
+      - "${REDIS_PORT:-6379}:6379"
+    volumes:
+      - redis_data:/data
+      - ./redis.conf:/usr/local/etc/redis/redis.conf:ro
+    networks:
+      - zk-infrastructure
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+          cpus: '0.5'
+        reservations:
+          memory: 128M
+          cpus: '0.25'
+    command: redis-server /usr/local/etc/redis/redis.conf
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "50m"
+        max-file: "3"
+
+  # =============================================================================
+  # NATS 消息队列
+  # =============================================================================
+  nats:
+    image: nats:2.10-alpine
+    container_name: zk-infrastructure-nats
+    restart: unless-stopped
+    ports:
+      - "${NATS_CLIENT_PORT:-4222}:4222"  # Client connections
+      - "${NATS_HTTP_PORT:-8222}:8222"    # HTTP monitoring
+      - "${NATS_ROUTING_PORT:-6222}:6222" # Route connections
+    volumes:
+      - nats_data:/data
+      - ./nats.conf:/etc/nats/nats.conf:ro
+    networks:
+      - zk-infrastructure
+    healthcheck:
+      test: ["CMD", "wget", "--quiet", "--tries=1", "--spider", "http://localhost:8222/healthz"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    deploy:
+      resources:
+        limits:
+          memory: 256M
+          cpus: '0.5'
+        reservations:
+          memory: 64M
+          cpus: '0.1'
+    command: 
+      - "--config"
+      - "/etc/nats/nats.conf"
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "50m"
+        max-file: "3"
+
+  # =============================================================================
+  # Prometheus 监控
+  # =============================================================================
+  prometheus:
+    image: prom/prometheus:latest
+    container_name: zk-infrastructure-prometheus
+    restart: unless-stopped
+    ports:
+      - "${PROMETHEUS_PORT:-9090}:9090"
+    volumes:
+      - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus_data:/prometheus
+    networks:
+      - zk-infrastructure
+    command:
+      - '--config.file=/etc/prometheus/prometheus.yml'
+      - '--storage.tsdb.path=/prometheus'
+      - '--web.console.libraries=/etc/prometheus/console_libraries'
+      - '--web.console.templates=/etc/prometheus/consoles'
+      - '--storage.tsdb.retention.time=30d'
+      - '--web.enable-lifecycle'
+      - '--web.enable-admin-api'
+    deploy:
+      resources:
+        limits:
+          memory: 1G
+          cpus: '0.5'
+        reservations:
+          memory: 256M
+          cpus: '0.25'
+    profiles:
+      - monitoring
+
+  # =============================================================================
+  # Grafana 仪表板
+  # =============================================================================
+  grafana:
+    image: grafana/grafana:latest
+    container_name: zk-infrastructure-grafana
+    restart: unless-stopped
+    ports:
+      - "${GRAFANA_PORT:-3001}:3000"
+    volumes:
+      - grafana_data:/var/lib/grafana
+      - ./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./monitoring/grafana/dashboards:/var/lib/grafana/dashboards:ro
+    networks:
+      - zk-infrastructure
+    environment:
+      GF_SECURITY_ADMIN_USER: ${GRAFANA_USER:-admin}
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_PASSWORD:-admin123}
+      GF_INSTALL_PLUGINS: grafana-clock-panel,grafana-simple-json-datasource
+    depends_on:
+      - prometheus
+    deploy:
+      resources:
+        limits:
+          memory: 256M
+          cpus: '0.5'
+        reservations:
+          memory: 128M
+          cpus: '0.25'
+    profiles:
+      - monitoring
+
+  # =============================================================================
+  # Nginx 反向代理（可选）
+  # =============================================================================
+  nginx:
+    image: nginx:alpine
+    container_name: zk-infrastructure-nginx
+    restart: unless-stopped
+    ports:
+      - "${HTTP_PORT:-80}:80"
+      - "${HTTPS_PORT:-443}:443"
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./nginx/conf.d:/etc/nginx/conf.d:ro
+      - ./ssl:/etc/nginx/ssl:ro
+      - ./logs/nginx:/var/log/nginx
+    networks:
+      - zk-infrastructure
+      - zk-external
+    deploy:
+      resources:
+        limits:
+          memory: 128M
+          cpus: '0.25'
+    profiles:
+      - proxy
+
+# =============================================================================
+# 网络配置
+# =============================================================================
+networks:
+  zk-infrastructure:
+    driver: bridge
+    name: zk-infrastructure
+    ipam:
+      config:
+        - subnet: 172.20.0.0/16
+  zk-external:
+    driver: bridge
+    name: zk-external
+
+# =============================================================================
+# 数据卷配置
+# =============================================================================
+volumes:
+  postgres_data:
+    name: zk-infrastructure-postgres-data
+  redis_data:
+    name: zk-infrastructure-redis-data
+  nats_data:
+    name: zk-infrastructure-nats-data
+  prometheus_data:
+    name: zk-infrastructure-prometheus-data
+  grafana_data:
+    name: zk-infrastructure-grafana-data

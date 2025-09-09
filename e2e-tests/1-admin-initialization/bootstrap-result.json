@@ -1,28 +1,28 @@
 {
-  "timestamp": "2025-09-04T12:32:44.388Z",
+  "timestamp": "2025-09-06T03:47:41.966Z",
   "network": "bsc-testnet",
-  "chainId": "714",
+  "chainId": "97",
   "admins": [
     {
       "username": "super_admin",
       "password": "Admin123!@#",
       "role": "super_admin",
-      "id": "67f197c8-4914-495b-8fe5-c6760bde1372"
+      "id": "2dcf0ce2-ddac-4848-8986-99144fa036aa"
     },
     {
       "username": "address_approver",
       "password": "Approver123!",
       "role": "address_approver",
-      "id": "e55f472f-3d5d-4d06-aeac-96937b34d021"
+      "id": "c639b039-f607-4ed7-be00-cd752aa6d9cd"
     },
     {
       "username": "read_only_admin",
       "password": "Readonly123!",
       "role": "read_only_admin",
-      "id": "7b3f0fea-9451-498f-8590-634974e07a5b"
+      "id": "1aecde14-3145-4918-9bb7-17c6c2c4204e"
     }
   ],
-  "testToken": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJhZG1pbklkIjoiNjdmMTk3YzgtNDkxNC00OTViLThmZTUtYzY3NjBiZGUxMzcyIiwidXNlcm5hbWUiOiJzdXBlcl9hZG1pbiIsInJvbGUiOiJzdXBlcl9hZG1pbiIsInNlc3Npb25JZCI6IjlkMmQzYTdiLWJlZjMtNDcyZi05NWI2LTgxOWVmZDc1ZGI2OCIsImlhdCI6MTc1Njk4OTE2NCwiZXhwIjoxNzU3MDE3OTY0fQ.sC__72yxWc-oRZpGKgg9jX8-_SfOWH2OyeeozGuawks",
-  "sessionId": "9d2d3a7b-bef3-472f-95b6-819efd75db68",
+  "testToken": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJhZG1pbklkIjoiMmRjZjBjZTItZGRhYy00ODQ4LTg5ODYtOTkxNDRmYTAzNmFhIiwidXNlcm5hbWUiOiJzdXBlcl9hZG1pbiIsInJvbGUiOiJzdXBlcl9hZG1pbiIsInNlc3Npb25JZCI6IjY1MjhkYzdkLTBlZjEtNDljZC04MDMyLWFmZGRhNGIxZjM5OSIsImlhdCI6MTc1NzEzMDQ2MSwiZXhwIjoxNzU3MTU5MjYxfQ.3AzdBgQTitUFU2sBW6StRK_it34oe5uwKg-XWCpcCbI",
+  "sessionId": "6528dc7d-0ef1-49cd-8032-afdda4b1f399",
   "sqlFilePath": "/Users/qizhongzhu/zk_saas/e2e-tests/1-admin-initialization/admin-init.sql"
 }

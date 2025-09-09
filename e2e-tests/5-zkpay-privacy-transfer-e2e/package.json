@@ -1,0 +1,30 @@
+{
+  "name": "zkpay-privacy-transfer-e2e",
+  "version": "1.0.0",
+  "description": "ZKPay隐私转账E2E测试",
+  "main": "simple-transfer-test.js",
+  "scripts": {
+    "test": "node simple-transfer-test.js",
+    "test:full": "node zkpay-privacy-transfer-test.js",
+    "setup": "node zkpay-privacy-transfer-test.js setup",
+    "balance-scan": "node zkpay-privacy-transfer-test.js balance-scan",
+    "transfer-exec": "node zkpay-privacy-transfer-test.js transfer-exec",
+    "webhook": "node zkpay-privacy-transfer-test.js webhook",
+    "cleanup": "node zkpay-privacy-transfer-test.js cleanup"
+  },
+  "dependencies": {
+    "axios": "^1.6.2",
+    "js-yaml": "^4.1.0",
+    "jsonwebtoken": "^9.0.2",
+    "pg": "^8.11.3"
+  },
+  "keywords": [
+    "zkpay",
+    "privacy",
+    "transfer",
+    "e2e",
+    "test"
+  ],
+  "author": "ZKPay Team",
+  "license": "MIT"
+}

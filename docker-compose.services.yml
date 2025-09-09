@@ -1,0 +1,251 @@
+# =============================================================================
+# ZK SaaS 应用服务 Docker Compose 配置
+# =============================================================================
+# 
+# 此文件定义应用服务，依赖基础设施服务
+# 包含：SaaS API、Block Scanner、ZKVM Service等
+#
+# 使用方法：
+#   # 1. 先启动基础设施
+#   docker-compose -f docker-compose.infrastructure.yml up -d
+#   
+#   # 2. 再启动应用服务
+#   docker-compose -f docker-compose.services.yml up -d
+#
+# =============================================================================
+
+version: '3.8'
+
+services:
+  # =============================================================================
+  # ZK SaaS API 服务
+  # =============================================================================
+  saas-api:
+    image: ${REGISTRY:-ploto/}zk-saas-api:${VERSION:-latest}
+    container_name: zk-saas-api
+    restart: unless-stopped
+    ports:
+      - "${SAAS_API_PORT:-3000}:3000"
+    environment:
+      # 基础配置
+      NODE_ENV: ${NODE_ENV:-production}
+      PORT: 3000
+      HOST: 0.0.0.0
+      
+      # 数据库配置（连接到基础设施服务）
+      DB_HOST: zk-infrastructure-postgres
+      DB_PORT: 5432
+      DB_NAME: ${POSTGRES_DB:-zk_saas_main}
+      DB_USER: ${POSTGRES_USER:-postgres}
+      DB_PASSWORD: ${POSTGRES_PASSWORD:-postgres123}
+      DB_SSL: false
+      
+      # Redis配置（连接到基础设施服务）
+      REDIS_HOST: zk-infrastructure-redis
+      REDIS_PORT: 6379
+      REDIS_PASSWORD: ""
+      REDIS_DB: 0
+      
+      # NATS配置（共享NATS实例）
+      NATS_URL: nats://zk-infrastructure-nats:4222
+      
+      # JWT配置
+      JWT_SECRET: ${JWT_SECRET:-zk-saas-jwt-secret-change-in-production}
+      JWT_EXPIRES_IN: 24h
+      
+      # 区块链RPC节点
+      ETHEREUM_RPC_URL: ${ETHEREUM_RPC_URL:-https://eth-mainnet.g.alchemy.com/v2/demo}
+      BSC_RPC_URL: ${BSC_RPC_URL:-https://bsc-dataseed.binance.org/}
+      TRON_RPC_URL: ${TRON_RPC_URL:-https://api.trongrid.io}
+      
+      # 日志配置
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      LOG_FILE_PATH: /app/logs
+      
+    volumes:
+      - ./logs/saas:/app/logs
+      - ./saas/keys:/app/keys:ro
+      - saas_data:/app/data
+    networks:
+      - zk-infrastructure  # 连接到基础设施网络
+      - zk-services        # 应用服务内部网络
+    external_links:
+      - zk-infrastructure-postgres:postgres
+      - zk-infrastructure-redis:redis
+      - zk-infrastructure-nats:nats
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:3000/api/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+    deploy:
+      resources:
+        limits:
+          memory: 2G
+          cpus: '2.0'
+        reservations:
+          memory: 512M
+          cpus: '0.5'
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "100m"
+        max-file: "3"
+
+  # =============================================================================
+  # Block Scanner 服务
+  # =============================================================================
+  block-scanner:
+    image: ${REGISTRY:-ploto/}zk-block-scanner:${VERSION:-latest}
+    container_name: zk-block-scanner
+    restart: unless-stopped
+    environment:
+      # 数据库配置
+      DB_HOST: zk-infrastructure-postgres
+      DB_PORT: 5432
+      DB_NAME: ${POSTGRES_DB:-zk_saas_main}
+      DB_USER: ${POSTGRES_USER:-postgres}
+      DB_PASSWORD: ${POSTGRES_PASSWORD:-postgres123}
+      
+      # NATS配置（共享NATS实例）
+      NATS_URL: nats://zk-infrastructure-nats:4222
+      
+      # 区块链配置
+      BSC_RPC_URL: ${BSC_RPC_URL:-https://bsc-dataseed.binance.org/}
+      ETH_RPC_URL: ${ETHEREUM_RPC_URL:-https://eth-mainnet.g.alchemy.com/v2/demo}
+      
+      # 扫描配置
+      SCAN_INTERVAL: ${SCAN_INTERVAL:-10}
+      BATCH_SIZE: ${BATCH_SIZE:-100}
+      
+    volumes:
+      - ./logs/scanner:/app/logs
+      - scanner_data:/app/data
+    networks:
+      - zk-infrastructure
+      - zk-services
+    external_links:
+      - zk-infrastructure-postgres:postgres
+      - zk-infrastructure-nats:nats
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8080/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+    deploy:
+      resources:
+        limits:
+          memory: 1G
+          cpus: '1.0'
+        reservations:
+          memory: 256M
+          cpus: '0.25'
+    profiles:
+      - scanner
+
+  # =============================================================================
+  # ZKVM 服务
+  # =============================================================================
+  zkvm-service:
+    image: ${REGISTRY:-ploto/}zk-zkvm-service:${VERSION:-latest}
+    container_name: zk-zkvm-service
+    restart: unless-stopped
+    ports:
+      - "${ZKVM_PORT:-8081}:8080"
+    environment:
+      # 数据库配置
+      DB_HOST: zk-infrastructure-postgres
+      DB_PORT: 5432
+      DB_NAME: ${POSTGRES_DB:-zk_saas_main}
+      DB_USER: ${POSTGRES_USER:-postgres}
+      DB_PASSWORD: ${POSTGRES_PASSWORD:-postgres123}
+      
+      # NATS配置（共享NATS实例）
+      NATS_URL: nats://zk-infrastructure-nats:4222
+      
+      # ZKVM配置
+      SP1_PROVER_URL: ${SP1_PROVER_URL:-http://localhost:3001}
+      PROOF_TIMEOUT: ${PROOF_TIMEOUT:-300}
+      
+    volumes:
+      - ./logs/zkvm:/app/logs
+      - zkvm_data:/app/data
+      - ./zkvm/proofs:/app/proofs
+    networks:
+      - zk-infrastructure
+      - zk-services
+    external_links:
+      - zk-infrastructure-postgres:postgres
+      - zk-infrastructure-nats:nats
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8080/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+    deploy:
+      resources:
+        limits:
+          memory: 4G
+          cpus: '2.0'
+        reservations:
+          memory: 1G
+          cpus: '0.5'
+    profiles:
+      - zkvm
+
+  # =============================================================================
+  # Web 前端服务（可选）
+  # =============================================================================
+  web-frontend:
+    image: ${REGISTRY:-ploto/}zk-web-frontend:${VERSION:-latest}
+    container_name: zk-web-frontend
+    restart: unless-stopped
+    ports:
+      - "${FRONTEND_PORT:-3002}:3000"
+    environment:
+      NEXT_PUBLIC_API_URL: http://localhost:${SAAS_API_PORT:-3000}/api
+      NEXT_PUBLIC_WS_URL: ws://localhost:${SAAS_API_PORT:-3000}
+    volumes:
+      - ./logs/frontend:/app/logs
+    networks:
+      - zk-services
+    depends_on:
+      - saas-api
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:3000/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+          cpus: '0.5'
+    profiles:
+      - frontend
+
+# =============================================================================
+# 网络配置
+# =============================================================================
+networks:
+  zk-infrastructure:
+    external: true
+    name: zk-infrastructure
+  zk-services:
+    driver: bridge
+    name: zk-services
+    ipam:
+      config:
+        - subnet: 172.21.0.0/16
+
+# =============================================================================
+# 数据卷配置
+# =============================================================================
+volumes:
+  saas_data:
+    name: zk-saas-app-data
+  scanner_data:
+    name: zk-scanner-data
+  zkvm_data:
+    name: zk-zkvm-data

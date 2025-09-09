@@ -135,3 +135,4 @@ export function getSupportedTokens(chainId: string): TokenConfig[] {
   const tokenMap = getTokenConfigMap(chainId);
   return Object.values(tokenMap);
 }
+

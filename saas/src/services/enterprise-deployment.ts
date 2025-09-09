@@ -8,24 +8,12 @@ import { CryptoUtils } from '../utils/crypto';
 import { EnterpriseContract } from '../models/contracts';
 import { factoryDeploymentService } from './factory-deployment';
 import config from '../config';
+import { abiLoader } from '../config/abi-config';
 
 const logger = createLogger('EnterpriseDeployment');
 
-// Enterprise合约ABI
-const ENTERPRISE_ABI = [
-  "constructor(bytes32 _enterpriseId, address _walletFactory, address _enterpriseOperator)",
-  "function enterpriseId() external view returns (bytes32)",
-  "function walletFactory() external view returns (address)",
-  "function enterpriseOperator() external view returns (address)",
-  "function requestCreateWallet() external view returns (address factoryAddress, address thisContract)",
-  "function collectFromWallet(address wallet, address token, uint256 amount) external",
-  "function batchCollectFromWallets(address[] calldata wallets, address[] calldata tokens, uint256[] calldata amounts) external",
-  "function withdrawFunds(address token, address to, uint256 amount) external",
-  "function updateEnterpriseOperator(address newOperator) external",
-  "function getEnterpriseStats() external view returns (uint256 totalCollectionsCount, uint256 lastGlobalCollection)",
-  "event FundsCollected(address indexed wallet, address indexed token, uint256 amount, address collector, uint256 timestamp)",
-  "event FundsWithdrawn(address indexed token, address indexed to, uint256 amount, address operator)"
-];
+// Enterprise合约ABI - 从文件加载
+const ENTERPRISE_ABI = abiLoader.loadABI('EnterpriseCollector');
 
 export interface EnterpriseDeploymentConfig {
   enterpriseId: string;
@@ -52,8 +40,19 @@ export class EnterpriseDeploymentService {
       slip44: 60,
       evmChainId: 1,
       rpcUrl: process.env.ETH_RPC_URL || 'https://eth-mainnet.g.alchemy.com/v2/your-api-key',
-      gasPrice: '20000000000', // 20 Gwei
+      gasPrice: null, // 动态获取
       deployerPrivateKey: process.env.SAAS_DEPLOYER_ETH_PRIVATE_KEY || ''
+    });
+
+    // BSC主网 (SLIP44: 714, EVM Chain ID: 56)
+    this.chainConfigs.set('714', {
+      chainId: '714',
+      name: 'BSC Mainnet',
+      slip44: 714,
+      evmChainId: 56,
+      rpcUrl: process.env.BSC_RPC_URL || 'https://bsc-dataseed.binance.org/',
+      gasPrice: null, // 动态获取
+      deployerPrivateKey: process.env.SAAS_DEPLOYER_BSC_PRIVATE_KEY || ''
     });
 
     // BSC测试网 (ChainID: 97)
@@ -63,7 +62,7 @@ export class EnterpriseDeploymentService {
       slip44: 714,
       evmChainId: 97,
       rpcUrl: process.env.BSC_TESTNET_RPC_URL || 'https://data-seed-prebsc-1-s1.binance.org:8545/',
-      gasPrice: '10000000000', // 10 Gwei
+      gasPrice: null, // 动态获取
       deployerPrivateKey: process.env.SAAS_DEPLOYER_BSC_PRIVATE_KEY || ''
     });
 
@@ -74,7 +73,7 @@ export class EnterpriseDeploymentService {
       slip44: 966,
       evmChainId: 137,
       rpcUrl: process.env.POLYGON_RPC_URL || 'https://polygon-rpc.com',
-      gasPrice: '30000000000', // 30 Gwei
+      gasPrice: null, // 动态获取
       deployerPrivateKey: process.env.SAAS_DEPLOYER_POLYGON_PRIVATE_KEY || ''
     });
 
@@ -95,7 +94,7 @@ export class EnterpriseDeploymentService {
       slip44: 9001,
       evmChainId: 42161,
       rpcUrl: process.env.ARBITRUM_RPC_URL || 'https://arb1.arbitrum.io/rpc',
-      gasPrice: '1000000000', // 1 Gwei
+      gasPrice: null, // 动态获取
       deployerPrivateKey: process.env.SAAS_DEPLOYER_ARBITRUM_PRIVATE_KEY || ''
     });
 
@@ -106,7 +105,7 @@ export class EnterpriseDeploymentService {
       slip44: 614,
       evmChainId: 10,
       rpcUrl: process.env.OPTIMISM_RPC_URL || 'https://mainnet.optimism.io',
-      gasPrice: '1000000000', // 1 Gwei
+      gasPrice: null, // 动态获取
       deployerPrivateKey: process.env.SAAS_DEPLOYER_OPTIMISM_PRIVATE_KEY || ''
     });
 
@@ -182,10 +181,14 @@ export class EnterpriseDeploymentService {
         operatorAddress
       ];
 
-      // 部署合约
+      // 获取当前链上Gas价格
+      const feeData = await provider.getFeeData();
+      logger.info(`链上Gas价格: ${feeData.gasPrice ? ethers.formatUnits(feeData.gasPrice, 'gwei') : 'N/A'} Gwei`);
+
+      // 部署合约 - 使用链上Gas价格而不是硬编码
       const deployTx = await contractFactory.deploy(...constructorArgs, {
-        gasPrice: chainConfig.gasPrice ? BigInt(chainConfig.gasPrice) : undefined,
-        gasLimit: 8000000 // 8M Gas limit for contract deployment
+        gasPrice: feeData.gasPrice || undefined, // 使用链上实际Gas价格
+        gasLimit: 3000000 // 降低Gas限制到3M，足够部署Enterprise合约
       });
 
       logger.info(`Enterprise合约部署交易已发送: ${deployTx.deploymentTransaction()?.hash}`);
@@ -266,11 +269,28 @@ export class EnterpriseDeploymentService {
    * 获取Enterprise合约字节码
    */
   private async getEnterpriseBytecode(): Promise<string> {
-    const bytecode = process.env.ENTERPRISE_CONTRACT_BYTECODE;
-    if (!bytecode) {
-      throw new Error('Enterprise合约字节码未配置，请设置 ENTERPRISE_CONTRACT_BYTECODE 环境变量');
+    try {
+      const fs = require('fs');
+      const path = require('path');
+      
+      // 合约编译结果路径
+      const contractPath = path.join(__dirname, '../../../contracts/artifacts/contracts/EnterpriseCollector.sol/EnterpriseCollector.json');
+      
+      if (!fs.existsSync(contractPath)) {
+        throw new Error(`合约编译结果不存在: ${contractPath}`);
+      }
+      
+      const contractJson = JSON.parse(fs.readFileSync(contractPath, 'utf8'));
+      
+      if (!contractJson.bytecode) {
+        throw new Error('合约字节码不存在于编译结果中');
+      }
+      
+      return contractJson.bytecode;
+    } catch (error) {
+      logger.error('读取Enterprise合约字节码失败:', error);
+      throw new Error(`无法读取Enterprise合约字节码: ${error instanceof Error ? error.message : '未知错误'}`);
     }
-    return bytecode;
   }
 
   /**

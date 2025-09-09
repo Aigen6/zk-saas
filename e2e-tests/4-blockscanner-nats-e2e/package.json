@@ -1,0 +1,35 @@
+{
+  "name": "blockscanner-nats-e2e-tests",
+  "version": "1.0.0",
+  "description": "Blockscanner-NATS事件处理E2E测试套件",
+  "main": "quick-event-test.js",
+  "scripts": {
+    "test": "./run-blockscanner-nats-tests.sh",
+    "test:quick": "node quick-event-test.js",
+    "test:processor": "node blockscanner-event-processor-test.js",
+    "test:webhook": "node event-webhook-integration-test.js"
+  },
+  "keywords": [
+    "e2e",
+    "testing",
+    "blockscanner",
+    "nats",
+    "webhook",
+    "events"
+  ],
+  "author": "ZK SaaS Team",
+  "license": "MIT",
+  "dependencies": {
+    "axios": "^1.11.0",
+    "express": "^4.21.2",
+    "nats": "^2.29.3",
+    "pg": "^8.16.3"
+  },
+  "devDependencies": {
+    "nodemon": "^3.0.1"
+  },
+  "engines": {
+    "node": ">=16.0.0"
+  }
+}
+

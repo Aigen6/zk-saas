@@ -74,8 +74,8 @@ pnpm start
 ### 访问服务
 
 - **API文档**: http://localhost:3000/api/docs
-- **健康检查**: http://localhost:3000/api/external/health
-- **系统信息**: http://localhost:3000/api/external/info
+- **健康检查**: http://localhost:3000/api/health
+- **系统信息**: http://localhost:3000/api/info
 
 ## API接口文档
 
@@ -211,7 +211,7 @@ docker run -p 3000:3000 --env-file .env paymaster-saas-api
 ### 健康检查
 
 ```bash
-curl http://localhost:3000/api/external/health
+curl http://localhost:3000/api/health
 ```
 
 ## 常见问题

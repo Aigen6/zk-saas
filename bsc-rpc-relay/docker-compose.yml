@@ -1,0 +1,45 @@
+version: '3.8'
+
+services:
+  bsc-rpc-relay:
+    build: .
+    container_name: bsc-rpc-relay
+    ports:
+      - "8545:8545"
+    environment:
+      - PORT=8545
+      - LOG_LEVEL=info
+      - ENABLE_REQUEST_LOGGING=true
+      - ENABLE_CUSTOM_RESPONSES=true
+      - UPSTREAM_RPC_URLS=https://bsc-dataseed1.binance.org,https://bsc-dataseed2.binance.org,https://bsc-dataseed3.binance.org,https://rpc.ankr.com/bsc
+      - REQUEST_TIMEOUT=30000
+      - MAX_RETRIES=3
+      - HEALTH_CHECK_INTERVAL=30
+      - CUSTOM_ADDRESSES_CONFIG=/app/config/custom-addresses.json
+    volumes:
+      - ./logs:/app/logs
+      - ./config:/app/config
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8545/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 10s
+    networks:
+      - bsc-relay-network
+
+  # 可选：添加监控服务
+  # prometheus:
+  #   image: prom/prometheus:latest
+  #   container_name: prometheus
+  #   ports:
+  #     - "9090:9090"
+  #   volumes:
+  #     - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml
+  #   networks:
+  #     - bsc-relay-network
+
+networks:
+  bsc-relay-network:
+    driver: bridge

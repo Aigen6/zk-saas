@@ -1,0 +1,56 @@
+{
+  "api": {
+    "baseUrl": "https://payment.zkpay.network/api",
+    "timeout": 30000,
+    "retryCount": 3,
+    "retryDelay": 1000
+  },
+  "blockchain": {
+    "network": "bsc-testnet",
+    "chainId": "97",
+    "rpcUrl": "https://data-seed-prebsc-1-s1.binance.org:8545",
+    "explorerUrl": "https://testnet.bscscan.com",
+    "gasSettings": {
+      "gasPrice": "5000000000",
+      "gasLimit": "21000"
+    },
+    "testTokens": {
+      "USDT": "0x7ef95a0FEE0Dd31b22626fA2e10Ee6A223F8a684",
+      "USDC": "0x64544969ed7EBf5f083679233325356EbE738930"
+    }
+  },
+  "enterprise": {
+    "apiKey": null,
+    "apiSecret": null,
+    "privateKey": null,
+    "publicKey": null
+  },
+  "logging": {
+    "level": "debug",
+    "format": "text",
+    "file": "./logs/development.log",
+    "console": true
+  },
+  "security": {
+    "encryptionKey": null,
+    "jwtSecret": null,
+    "sessionTimeout": 3600
+  },
+  "testing": {
+    "mockMode": true,
+    "testDataPath": "./test-data",
+    "reportPath": "./test-reports"
+  },
+  "features": {
+    "enableWebhooks": true,
+    "enableAutoCollection": true,
+    "enableBatchOperations": true,
+    "enableRealTimeMonitoring": true
+  },
+  "limits": {
+    "maxConcurrentRequests": 10,
+    "maxBatchSize": 100,
+    "requestRateLimit": 1000,
+    "dailyTransactionLimit": 10000
+  }
+}

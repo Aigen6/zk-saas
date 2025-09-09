@@ -2,33 +2,22 @@
 pragma solidity ^0.8.24;
 
 import "@openzeppelin/contracts/proxy/Clones.sol";
-import "@openzeppelin/contracts/access/Ownable.sol";
-import "@openzeppelin/contracts/utils/ReentrancyGuard.sol";
+import "@openzeppelin/contracts-upgradeable/access/OwnableUpgradeable.sol";
+import "@openzeppelin/contracts-upgradeable/utils/ReentrancyGuardUpgradeable.sol";
+import "@openzeppelin/contracts-upgradeable/proxy/utils/Initializable.sol";
+import "@openzeppelin/contracts-upgradeable/proxy/utils/UUPSUpgradeable.sol";
 import "./UserWallet.sol";
 
 /**
  * @title GlobalWalletFactory
  * @dev 全局钱包工厂合约 - 纯粹的创建工具
  */
-contract GlobalWalletFactory is Ownable, ReentrancyGuard {
-    address public immutable walletImplementation;
+contract GlobalWalletFactory is Initializable, OwnableUpgradeable, ReentrancyGuardUpgradeable, UUPSUpgradeable {
+    address public walletImplementation;
     address public masterOperator; // 主操作员地址
 
-    // 统计信息
-    uint256 public totalWallets;
 
     // 事件定义
-    event WalletCreated(
-        address indexed wallet,
-        address indexed enterpriseContract
-    );
-
-    event BatchWalletsCreated(
-        address[] wallets,
-        address indexed enterpriseContract,
-        uint256 count
-    );
-
     event MasterOperatorUpdated(
         address indexed oldOperator,
         address indexed newOperator
@@ -43,22 +32,6 @@ contract GlobalWalletFactory is Ownable, ReentrancyGuard {
         address from
     );
 
-    event WalletFundsCollected(
-        address indexed enterpriseContract,
-        address indexed wallet,
-        address indexed token,
-        uint256 amount,
-        address collector
-    );
-
-    event WalletFundsWithdrawn(
-        address indexed enterpriseContract,
-        address indexed wallet,
-        address indexed token,
-        uint256 amount,
-        address to
-    );
-
     modifier onlyMasterOperator() {
         require(
             msg.sender == masterOperator || msg.sender == owner(),
@@ -67,9 +40,25 @@ contract GlobalWalletFactory is Ownable, ReentrancyGuard {
         _;
     }
 
-    constructor() Ownable(msg.sender) {
+
+
+    /// @custom:oz-upgrades-unsafe-allow constructor
+    constructor() {
+        _disableInitializers();
+    }
+
+    /**
+     * @dev 初始化函数（替代构造函数）
+     */
+    function initialize(address _masterOperator) public initializer {
+        require(_masterOperator != address(0), "Invalid master operator");
+        
+        __Ownable_init(_masterOperator);
+        __ReentrancyGuard_init();
+        __UUPSUpgradeable_init();
+        
         walletImplementation = address(new UserWallet());
-        masterOperator = msg.sender;
+        masterOperator = _masterOperator;
     }
 
     /**
@@ -82,100 +71,135 @@ contract GlobalWalletFactory is Ownable, ReentrancyGuard {
         emit MasterOperatorUpdated(oldOperator, newOperator);
     }
 
+
+
     /**
-     * @dev 创建钱包
+     * @dev 为用户创建确定性地址钱包（跨链相同地址）
+     * @param enterpriseContract 企业收集合约地址
+     * @param userId 用户ID（用于生成salt）
      */
-    function createWallet(
-        address enterpriseContract
+    function createDeterministicWallet(
+        address enterpriseContract,
+        string calldata userId
     ) external onlyMasterOperator nonReentrant returns (address) {
         require(enterpriseContract != address(0), "Invalid enterprise contract");
+        require(bytes(userId).length > 0, "Invalid user ID");
 
-        // 创建轻量级代理
-        address wallet = Clones.clone(walletImplementation);
+        // 使用用户ID和企业合约地址生成salt，确保跨链一致性
+        bytes32 salt = keccak256(abi.encodePacked(userId, enterpriseContract));
+        
+        // 使用CREATE2创建确定性地址
+        address wallet = Clones.cloneDeterministic(walletImplementation, salt);
         
         // 初始化钱包
         UserWallet(payable(wallet)).initialize(
             address(this),
-            enterpriseContract  // 企业收集合约
+            enterpriseContract
         );
 
-        // 更新统计
-        totalWallets++;
-
-        emit WalletCreated(wallet, enterpriseContract);
         return wallet;
     }
 
     /**
-     * @dev 批量创建钱包
+     * @dev 预测用户的确定性钱包地址（无需部署）
+     * @param enterpriseContract 企业收集合约地址
+     * @param userId 用户ID
      */
-    function createWallets(
+    function predictDeterministicWallet(
         address enterpriseContract,
-        uint256 count
+        string calldata userId
+    ) external view returns (address) {
+        require(enterpriseContract != address(0), "Invalid enterprise contract");
+        require(bytes(userId).length > 0, "Invalid user ID");
+
+        bytes32 salt = keccak256(abi.encodePacked(userId, enterpriseContract));
+        return Clones.predictDeterministicAddress(walletImplementation, salt, address(this));
+    }
+
+    /**
+     * @dev 检查确定性钱包是否已部署
+     * @param enterpriseContract 企业收集合约地址
+     * @param userId 用户ID
+     */
+    function isDeterministicWalletDeployed(
+        address enterpriseContract,
+        string calldata userId
+    ) external view returns (bool) {
+        address predicted = this.predictDeterministicWallet(enterpriseContract, userId);
+        return _isContract(predicted);
+    }
+
+    /**
+     * @dev 检查地址是否为合约
+     */
+    function _isContract(address account) internal view returns (bool) {
+        uint256 size;
+        assembly {
+            size := extcodesize(account)
+        }
+        return size > 0;
+    }
+
+
+    /**
+     * @dev 批量创建确定性地址钱包
+     * @param enterpriseContract 企业收集合约地址
+     * @param userIds 用户ID数组
+     */
+    function createDeterministicWallets(
+        address enterpriseContract,
+        string[] calldata userIds
     ) external onlyMasterOperator nonReentrant returns (address[] memory) {
         require(enterpriseContract != address(0), "Invalid enterprise contract");
-        require(count > 0 && count <= 100, "Invalid batch size");
+        require(userIds.length > 0 && userIds.length <= 100, "Invalid batch size");
 
-        address[] memory wallets = new address[](count);
+        address[] memory wallets = new address[](userIds.length);
 
-        for (uint256 i = 0; i < count; i++) {
-            // 创建新钱包
-            address wallet = Clones.clone(walletImplementation);
+        for (uint256 i = 0; i < userIds.length; i++) {
+            require(bytes(userIds[i]).length > 0, "Invalid user ID");
+            
+            bytes32 salt = keccak256(abi.encodePacked(userIds[i], enterpriseContract));
+            address wallet = Clones.cloneDeterministic(walletImplementation, salt);
             
             UserWallet(payable(wallet)).initialize(
                 address(this),
-                enterpriseContract  // 企业收集合约
+                enterpriseContract
             );
+            
             
             wallets[i] = wallet;
         }
 
-        // 更新统计
-        totalWallets += count;
-
-        emit BatchWalletsCreated(wallets, enterpriseContract, count);
         return wallets;
     }
 
     /**
-     * @dev 记录钱包资金接收事件 (供UserWallet调用)
+     * @dev 记录钱包Native Token接收事件 (仅供已注册的钱包调用)
+     * 注意：ERC20代币通过监听代币合约的Transfer事件，不需要此函数
      */
-    function recordWalletFundsReceived(
+    function recordNativeTokenReceived(
         address enterpriseContract,
         address wallet,
-        address token,
         uint256 amount,
         address from
     ) external {
-        // 简单验证：确保调用者是已创建的钱包或企业合约
-        // 在实际部署中可以添加更严格的验证
-        emit WalletFundsReceived(enterpriseContract, wallet, token, amount, from);
+        // 验证调用者就是钱包本身
+        require(msg.sender == wallet, "Caller must be the wallet itself");
+        
+        emit WalletFundsReceived(enterpriseContract, wallet, address(0), amount, from);
     }
 
-    /**
-     * @dev 记录钱包资金收集事件 (供EnterpriseCollector调用)
-     */
-    function recordWalletFundsCollected(
-        address enterpriseContract,
-        address wallet,
-        address token,
-        uint256 amount,
-        address collector
-    ) external {
-        emit WalletFundsCollected(enterpriseContract, wallet, token, amount, collector);
-    }
 
     /**
-     * @dev 记录钱包资金提现事件 (供EnterpriseCollector调用)
+     * @dev 升级授权函数 (仅Owner可以升级)
      */
-    function recordWalletFundsWithdrawn(
-        address enterpriseContract,
-        address wallet,
-        address token,
-        uint256 amount,
-        address to
-    ) external {
-        emit WalletFundsWithdrawn(enterpriseContract, wallet, token, amount, to);
+    function _authorizeUpgrade(address newImplementation) internal override onlyOwner {}
+
+    /**
+     * @dev 获取合约版本
+     */
+    function version() external pure returns (string memory) {
+        return "2.0.0";
     }
 
 }

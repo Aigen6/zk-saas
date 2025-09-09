@@ -7,6 +7,7 @@ import { createLogger } from '../utils/logger';
 import { Enterprise, DepositRecord, PaymentOrder } from '../models';
 import { Op } from 'sequelize';
 import { WEBHOOK_EVENTS } from '../types';
+import { formatAmountByToken } from '../utils/amount-formatter';
 
 const logger = createLogger('WebhookService');
 
@@ -71,7 +72,6 @@ export class WebhookService {
       data: {
         // 订单信息
         orderNo: paymentOrder.orderId,               // 企业自定义订单号
-        orderDetails: paymentOrder.orderDetails,    // 订单详情
         expectedAmount: paymentOrder.requestAmount,  // 订单要求金额 (wei值)
         actualAmount: depositRecord.amount,          // 实际支付金额 (wei值)
         paidAt: paymentOrder.paidAt,
@@ -191,45 +191,8 @@ export class WebhookService {
     }
   }
 
-  /**
-   * 格式化金额显示
-   */
-  private formatAmount(amount: string, tokenSymbol: string): string {
-    try {
-      const decimals = this.getTokenDecimals(tokenSymbol);
-      const bigAmount = BigInt(amount);
-      const divisor = BigInt(10 ** decimals);
-      const integerPart = bigAmount / divisor;
-      const fractionalPart = bigAmount % divisor;
-      
-      if (fractionalPart === 0n) {
-        return integerPart.toString();
-      }
-      
-      const fractionalStr = fractionalPart.toString().padStart(decimals, '0');
-      const trimmedFractional = fractionalStr.replace(/0+$/, '');
-      
-      return trimmedFractional ? `${integerPart}.${trimmedFractional}` : integerPart.toString();
-    } catch (error) {
-      logger.error('金额格式化失败:', { amount, tokenSymbol, error });
-      return amount;
-    }
-  }
-
-  /**
-   * 获取代币小数位数
-   */
-  private getTokenDecimals(tokenSymbol: string): number {
-    const decimalsMap: Record<string, number> = {
-      'USDT': 18,
-      'USDC': 18, 
-      'BNB': 18,
-      'ETH': 18,
-      'TRX': 6
-    };
-    
-    return decimalsMap[tokenSymbol] || 18;
-  }
+  // 金额格式化功能已迁移到统一的 utils/amount-formatter.ts
+  // 使用 formatAmountByToken(amount, tokenSymbol) 替代
 
   /**
    * 重试失败的Webhook通知

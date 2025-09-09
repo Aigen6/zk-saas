@@ -8,7 +8,8 @@ import { BusinessController } from '../controllers/business';
 import { QueryController } from '../controllers/query';
 import { EnterpriseController } from '../controllers/enterprise';
 import { AdminController } from '../controllers/admin';
-import assetSchedulerRoutes from './asset-scheduler';
+import { AdminContractsController } from '../controllers/admin-contracts';
+import schedulerRoutes from './scheduler';
 import { 
   fullAuth, 
   apiKeyAuth, 
@@ -125,6 +126,16 @@ router.post('/deposit/generate-address',
   checkEnterpriseStatus,
   validate(generateAddressValidation),
   BusinessController.generateDepositAddress
+);
+
+/**
+ * 2.1.1 预测确定性充值地址
+ */
+router.post('/deposit/predict-address',
+  fullAuth,
+  checkEnterpriseStatus,
+  validate(generateAddressValidation), // 使用相同的验证规则
+  BusinessController.predictDepositAddress
 );
 
 /**
@@ -307,6 +318,53 @@ router.post('/admin/collection-addresses/:configId/sign',
   AdminController.signCollectionAddress
 );
 
+// ==================== 管理员合约部署接口 🏗️ ====================
+
+/**
+ * 部署Factory合约
+ */
+router.post('/admin/contracts/deploy-factory',
+  authenticateAdmin,
+  requireAdminRole(['super_admin']),
+  AdminContractsController.deployFactory
+);
+
+/**
+ * 批量部署Factory合约
+ */
+router.post('/admin/contracts/batch-deploy-factory',
+  authenticateAdmin,
+  requireAdminRole(['super_admin']),
+  AdminContractsController.batchDeployFactory
+);
+
+/**
+ * 部署Enterprise合约
+ */
+router.post('/admin/contracts/deploy-enterprise',
+  authenticateAdmin,
+  requireAdminRole(['super_admin']),
+  AdminContractsController.deployEnterpriseContract
+);
+
+/**
+ * 批量部署Enterprise合约
+ */
+router.post('/admin/contracts/batch-deploy-enterprise',
+  authenticateAdmin,
+  requireAdminRole(['super_admin']),
+  AdminContractsController.batchDeployEnterpriseContract
+);
+
+/**
+ * 获取合约状态
+ */
+router.get('/admin/contracts/status/:chainId?',
+  authenticateAdmin,
+  requireAdminRole(['super_admin', 'read_only_admin']),
+  AdminContractsController.getContractsOverview
+);
+
 /**
  * 4.3 查询企业审计日志
  */
@@ -349,9 +407,9 @@ router.get('/admin/audit-statistics',
 // ==================== 资产归集定时任务接口 ⏰ ====================
 
 /**
- * 资产归集和转账管理
+ * 定时任务调度器管理
  */
-router.use('/asset-scheduler', assetSchedulerRoutes);
+router.use('/admin/scheduler', schedulerRoutes);
 
 // ==================== 健康检查和系统接口 ====================
 
@@ -420,8 +478,8 @@ router.get('/info', (req, res) => {
       author: 'ZKPay Team',
       license: 'MIT',
       endpoints: {
-        local: 'http://localhost:3000/api/external',
-        production: 'https://frontend.priswap.network/api/external'
+        local: 'http://localhost:3000/api',
+        production: 'https://frontend.priswap.network/api'
       },
       documentation: '/api/docs',
       supportedChains: ['60', '714', '195', '0'],

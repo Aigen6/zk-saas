@@ -851,7 +851,7 @@ AutoCollectionConfig.init({
     allowNull: true,
   },
   blockchainSignature: {
-    type: DataTypes.STRING(200),
+    type: DataTypes.TEXT,
     allowNull: true,
   },
   approvedBy: {
@@ -1533,6 +1533,250 @@ CollectionRecord.init({
   ],
 });
 
+// 企业余额模型接口
+export interface EnterpriseBalanceAttributes {
+  id: string;
+  enterpriseId: string;
+  chainId: string;
+  tokenId: string;
+  tokenSymbol: string;
+  totalBalance: string;
+  availableBalance: string;
+  lockedBalance: string;
+  transferThreshold: string;
+  minThreshold: string;
+  lastTransferAt?: Date;
+  createdAt?: Date;
+  updatedAt?: Date;
+}
+
+export interface EnterpriseBalanceCreationAttributes extends Optional<EnterpriseBalanceAttributes, 'id' | 'createdAt' | 'updatedAt'> {}
+
+// 企业余额模型
+export class EnterpriseBalance extends Model<EnterpriseBalanceAttributes, EnterpriseBalanceCreationAttributes> implements EnterpriseBalanceAttributes {
+  public id!: string;
+  public enterpriseId!: string;
+  public chainId!: string;
+  public tokenId!: string;
+  public tokenSymbol!: string;
+  public totalBalance!: string;
+  public availableBalance!: string;
+  public lockedBalance!: string;
+  public transferThreshold!: string;
+  public minThreshold!: string;
+  public lastTransferAt?: Date;
+  public readonly createdAt!: Date;
+  public readonly updatedAt!: Date;
+}
+
+EnterpriseBalance.init({
+  id: {
+    type: DataTypes.UUID,
+    defaultValue: DataTypes.UUIDV4,
+    primaryKey: true,
+  },
+  enterpriseId: {
+    type: DataTypes.UUID,
+    allowNull: false,
+    references: {
+      model: Enterprise,
+      key: 'id',
+    },
+  },
+  chainId: {
+    type: DataTypes.STRING(10),
+    allowNull: false,
+  },
+  tokenId: {
+    type: DataTypes.STRING(10),
+    allowNull: false,
+  },
+  tokenSymbol: {
+    type: DataTypes.STRING(20),
+    allowNull: false,
+  },
+  totalBalance: {
+    type: DataTypes.STRING(100),
+    allowNull: false,
+    defaultValue: '0',
+  },
+  availableBalance: {
+    type: DataTypes.STRING(100),
+    allowNull: false,
+    defaultValue: '0',
+  },
+  lockedBalance: {
+    type: DataTypes.STRING(100),
+    allowNull: false,
+    defaultValue: '0',
+  },
+  transferThreshold: {
+    type: DataTypes.STRING(100),
+    allowNull: false,
+    defaultValue: '10000000000000000000000', // 10,000 USDT
+  },
+  minThreshold: {
+    type: DataTypes.STRING(100),
+    allowNull: false,
+    defaultValue: '100000000000000000000', // 100 USDT
+  },
+  lastTransferAt: {
+    type: DataTypes.DATE,
+    allowNull: true,
+  },
+}, {
+  sequelize,
+  modelName: 'EnterpriseBalance',
+  tableName: 'enterprise_balances',
+  timestamps: true,
+  indexes: [
+    {
+      unique: true,
+      fields: ['enterpriseId', 'chainId', 'tokenId'],
+    },
+    {
+      fields: ['enterpriseId'],
+    },
+    {
+      fields: ['chainId'],
+    },
+    {
+      fields: ['tokenId'],
+    },
+  ],
+});
+
+// 转账订单模型接口
+export interface TransferOrderAttributes {
+  id: string;
+  enterpriseId: string;
+  chainId: string;
+  tokenId: string;
+  tokenSymbol: string;
+  targetAddress: string;
+  transferAmount: string;
+  zkpayCheckbookId?: string;
+  zkpayCheckId?: string;
+  status: 'pending' | 'processing' | 'completed' | 'failed';
+  errorMessage?: string;
+  webhookStatus: 'pending' | 'sent' | 'failed';
+  webhookRetryCount: number;
+  webhookSentAt?: Date;
+  createdAt?: Date;
+  updatedAt?: Date;
+}
+
+export interface TransferOrderCreationAttributes extends Optional<TransferOrderAttributes, 'id' | 'createdAt' | 'updatedAt'> {}
+
+// 转账订单模型
+export class TransferOrder extends Model<TransferOrderAttributes, TransferOrderCreationAttributes> implements TransferOrderAttributes {
+  public id!: string;
+  public enterpriseId!: string;
+  public chainId!: string;
+  public tokenId!: string;
+  public tokenSymbol!: string;
+  public targetAddress!: string;
+  public transferAmount!: string;
+  public zkpayCheckbookId?: string;
+  public zkpayCheckId?: string;
+  public status!: 'pending' | 'processing' | 'completed' | 'failed';
+  public errorMessage?: string;
+  public webhookStatus!: 'pending' | 'sent' | 'failed';
+  public webhookRetryCount!: number;
+  public webhookSentAt?: Date;
+  public readonly createdAt!: Date;
+  public readonly updatedAt!: Date;
+}
+
+TransferOrder.init({
+  id: {
+    type: DataTypes.UUID,
+    defaultValue: DataTypes.UUIDV4,
+    primaryKey: true,
+  },
+  enterpriseId: {
+    type: DataTypes.UUID,
+    allowNull: false,
+    references: {
+      model: Enterprise,
+      key: 'id',
+    },
+  },
+  chainId: {
+    type: DataTypes.STRING(10),
+    allowNull: false,
+  },
+  tokenId: {
+    type: DataTypes.STRING(10),
+    allowNull: false,
+  },
+  tokenSymbol: {
+    type: DataTypes.STRING(20),
+    allowNull: false,
+  },
+  targetAddress: {
+    type: DataTypes.STRING(100),
+    allowNull: false,
+  },
+  transferAmount: {
+    type: DataTypes.STRING(100),
+    allowNull: false,
+  },
+  zkpayCheckbookId: {
+    type: DataTypes.STRING(100),
+    allowNull: true,
+  },
+  zkpayCheckId: {
+    type: DataTypes.STRING(100),
+    allowNull: true,
+  },
+  status: {
+    type: DataTypes.ENUM('pending', 'processing', 'completed', 'failed'),
+    defaultValue: 'pending',
+  },
+  errorMessage: {
+    type: DataTypes.TEXT,
+    allowNull: true,
+  },
+  webhookStatus: {
+    type: DataTypes.ENUM('pending', 'sent', 'failed'),
+    defaultValue: 'pending',
+  },
+  webhookRetryCount: {
+    type: DataTypes.INTEGER,
+    defaultValue: 0,
+  },
+  webhookSentAt: {
+    type: DataTypes.DATE,
+    allowNull: true,
+  },
+}, {
+  sequelize,
+  modelName: 'TransferOrder',
+  tableName: 'transfer_orders',
+  timestamps: true,
+  indexes: [
+    {
+      fields: ['enterpriseId'],
+    },
+    {
+      fields: ['status'],
+    },
+    {
+      fields: ['webhookStatus'],
+    },
+    {
+      fields: ['chainId'],
+    },
+    {
+      fields: ['tokenId'],
+    },
+    {
+      fields: ['createdAt'],
+    },
+  ],
+});
+
 // 注意：SecureAddressConfig和TransferVerificationRecord模型已被简化，相关功能集成到AutoCollectionConfig中
 
 // 设置管理员模型关联关系
@@ -1560,6 +1804,14 @@ EnterpriseAuditLog.belongsTo(Enterprise, { foreignKey: 'enterpriseId', as: 'ente
 Enterprise.hasMany(CollectionRecord, { foreignKey: 'enterpriseId', as: 'collectionRecords' });
 CollectionRecord.belongsTo(Enterprise, { foreignKey: 'enterpriseId', as: 'enterprise' });
 
+// 设置企业余额关联关系
+Enterprise.hasMany(EnterpriseBalance, { foreignKey: 'enterpriseId', as: 'balances' });
+EnterpriseBalance.belongsTo(Enterprise, { foreignKey: 'enterpriseId', as: 'enterprise' });
+
+// 设置转账订单关联关系
+Enterprise.hasMany(TransferOrder, { foreignKey: 'enterpriseId', as: 'transferOrders' });
+TransferOrder.belongsTo(Enterprise, { foreignKey: 'enterpriseId', as: 'enterprise' });
+
 // 导出所有模型
 export const models = {
   Enterprise,
@@ -1573,6 +1825,8 @@ export const models = {
   AdminOperationLog,
   EnterpriseAuditLog,
   CollectionRecord,
+  EnterpriseBalance,
+  TransferOrder,
 };
 
 // 数据库初始化
@@ -1585,23 +1839,21 @@ export async function initializeDatabase() {
     const result = await sequelize.query('SELECT current_database(), current_user;', { type: 'SELECT' });
     logger.info('当前数据库连接信息:', result[0]);
 
-    // 同步数据库结构（开发环境）
-    if (config.nodeEnv === 'development') {
-      // 跳过同步，因为表结构已经存在
-      // await sequelize.sync({ alter: true });
-      logger.info('跳过数据库结构同步，使用现有表结构');
+    // 同步数据库结构（所有环境）
+    // 使用 alter: true 确保现有数据不丢失，同时更新表结构
+    await sequelize.sync({ alter: true });
+    logger.info('数据库结构同步完成');
 
-      // 输出现有的表信息
-      const tables = await sequelize.getQueryInterface().showAllTables();
-      logger.info('现有数据库表:', tables);
+    // 输出现有的表信息
+    const tables = await sequelize.getQueryInterface().showAllTables();
+    logger.info('现有数据库表:', tables);
 
-      // 测试admin_users表是否存在
-      try {
-        const adminUsersCount = await sequelize.query('SELECT COUNT(*) FROM admin_users;', { type: 'SELECT' });
-        logger.info('admin_users表记录数:', adminUsersCount[0]);
-      } catch (error) {
-        logger.error('查询admin_users表失败:', error);
-      }
+    // 测试admin_users表是否存在
+    try {
+      const adminUsersCount = await sequelize.query('SELECT COUNT(*) FROM admin_users;', { type: 'SELECT' });
+      logger.info('admin_users表记录数:', adminUsersCount[0]);
+    } catch (error) {
+      logger.error('查询admin_users表失败:', error);
     }
   } catch (error) {
     logger.error('数据库初始化失败:', error);

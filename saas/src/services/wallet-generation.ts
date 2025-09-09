@@ -7,21 +7,18 @@ import { createLogger } from '../utils/logger';
 import { UserWallet } from '../models/index';
 import { enterpriseDeploymentService } from './enterprise-deployment';
 import { factoryDeploymentService } from './factory-deployment';
+import { abiLoader } from '../config/abi-config';
 
 const logger = createLogger('WalletGeneration');
 
-// Factory合约ABI（钱包创建相关）
-const FACTORY_ABI = [
-  "function createWallet(address enterpriseContract) external returns (address)",
-  "function createWallets(address enterpriseContract, uint256 count) external returns (address[])",
-  "function masterOperator() external view returns (address)",
-  "event WalletCreated(address indexed wallet, address indexed enterpriseContract)"
-];
+// Factory合约ABI - 从文件加载
+const FACTORY_ABI = abiLoader.loadABI('GlobalWalletFactory');
 
 export interface WalletGenerationRequest {
   uid: string;
   enterpriseId: string;
   chainId: string;
+  deterministic?: boolean; // 是否使用确定性地址
 }
 
 export interface GeneratedWallet {
@@ -30,8 +27,15 @@ export interface GeneratedWallet {
   createdAt: Date;
 }
 
+export interface PredictedWallet {
+  address: string;
+  isDeployed: boolean;
+}
+
 export class WalletGenerationService {
   private chainConfigs: Map<string, any> = new Map();
+  private gasPriceCache: Map<string, { price: bigint; timestamp: number }> = new Map();
+  private readonly GAS_PRICE_CACHE_TTL = 30000; // 30秒缓存
 
   constructor() {
     this.initializeChainConfigs();
@@ -48,7 +52,7 @@ export class WalletGenerationService {
       slip44: 60,
       evmChainId: 1,
       rpcUrl: process.env.ETH_RPC_URL || 'https://eth-mainnet.g.alchemy.com/v2/your-api-key',
-      gasPrice: '20000000000',
+      gasPrice: null, // 动态获取
       masterOperatorPrivateKey: process.env.MASTER_OPERATOR_ETH_PRIVATE_KEY || ''
     });
 
@@ -59,7 +63,18 @@ export class WalletGenerationService {
       slip44: 714,
       evmChainId: 97,
       rpcUrl: process.env.BSC_TESTNET_RPC_URL || 'https://data-seed-prebsc-1-s1.binance.org:8545/',
-      gasPrice: '10000000000',
+      gasPrice: null, // 动态获取
+      masterOperatorPrivateKey: process.env.MASTER_OPERATOR_BSC_PRIVATE_KEY || ''
+    });
+
+    // BSC主网 (SLIP44: 714)
+    this.chainConfigs.set('714', {
+      chainId: '714',
+      name: 'BSC Mainnet',
+      slip44: 714,
+      evmChainId: 56,
+      rpcUrl: process.env.BSC_MAINNET_RPC_URL || 'https://bsc-dataseed1.binance.org/',
+      gasPrice: null, // 动态获取
       masterOperatorPrivateKey: process.env.MASTER_OPERATOR_BSC_PRIVATE_KEY || ''
     });
 
@@ -70,7 +85,7 @@ export class WalletGenerationService {
       slip44: 966,
       evmChainId: 137,
       rpcUrl: process.env.POLYGON_RPC_URL || 'https://polygon-rpc.com',
-      gasPrice: '30000000000',
+      gasPrice: null, // 动态获取
       masterOperatorPrivateKey: process.env.MASTER_OPERATOR_POLYGON_PRIVATE_KEY || ''
     });
 
@@ -91,7 +106,7 @@ export class WalletGenerationService {
       slip44: 9001,
       evmChainId: 42161,
       rpcUrl: process.env.ARBITRUM_RPC_URL || 'https://arb1.arbitrum.io/rpc',
-      gasPrice: '1000000000',
+      gasPrice: null, // 动态获取
       masterOperatorPrivateKey: process.env.MASTER_OPERATOR_ARBITRUM_PRIVATE_KEY || ''
     });
 
@@ -102,7 +117,7 @@ export class WalletGenerationService {
       slip44: 614,
       evmChainId: 10,
       rpcUrl: process.env.OPTIMISM_RPC_URL || 'https://mainnet.optimism.io',
-      gasPrice: '1000000000',
+      gasPrice: null, // 动态获取
       masterOperatorPrivateKey: process.env.MASTER_OPERATOR_OPTIMISM_PRIVATE_KEY || ''
     });
 
@@ -118,10 +133,67 @@ export class WalletGenerationService {
   }
 
   /**
+   * 动态获取链的Gas价格（带缓存）
+   */
+  private async getDynamicGasPrice(chainId: string): Promise<bigint> {
+    const chainConfig = this.chainConfigs.get(chainId);
+    if (!chainConfig || !chainConfig.rpcUrl) {
+      throw new Error(`不支持的链ID: ${chainId}`);
+    }
+
+    // 检查缓存
+    const cached = this.gasPriceCache.get(chainId);
+    const now = Date.now();
+    if (cached && (now - cached.timestamp) < this.GAS_PRICE_CACHE_TTL) {
+      logger.debug(`使用缓存的Gas价格 (${chainId}): ${ethers.formatUnits(cached.price, 'gwei')} Gwei`);
+      return cached.price;
+    }
+
+    try {
+      // 创建provider并获取Gas价格
+      const provider = new ethers.JsonRpcProvider(chainConfig.rpcUrl);
+      const feeData = await provider.getFeeData();
+      
+      let gasPrice: bigint;
+      if (feeData.gasPrice) {
+        gasPrice = feeData.gasPrice;
+      } else if (feeData.maxFeePerGas) {
+        // EIP-1559网络，使用maxFeePerGas
+        gasPrice = feeData.maxFeePerGas;
+      } else {
+        // 回退到默认值
+        gasPrice = BigInt('1000000000'); // 1 Gwei
+        logger.warn(`无法获取链 ${chainId} 的Gas价格，使用默认值: 1 Gwei`);
+      }
+
+      // 添加10%的缓冲区以确保交易成功
+      const bufferedGasPrice = (gasPrice * 110n) / 100n;
+
+      // 缓存结果
+      this.gasPriceCache.set(chainId, {
+        price: bufferedGasPrice,
+        timestamp: now
+      });
+
+      logger.info(`获取链 ${chainId} 的Gas价格: ${ethers.formatUnits(gasPrice, 'gwei')} Gwei (缓冲后: ${ethers.formatUnits(bufferedGasPrice, 'gwei')} Gwei)`);
+      return bufferedGasPrice;
+
+    } catch (error) {
+      logger.error(`获取链 ${chainId} 的Gas价格失败:`, error);
+      
+      // 使用保守的默认值
+      const fallbackGasPrice = BigInt('2000000000'); // 2 Gwei
+      logger.warn(`使用回退Gas价格: ${ethers.formatUnits(fallbackGasPrice, 'gwei')} Gwei`);
+      
+      return fallbackGasPrice;
+    }
+  }
+
+  /**
    * 为用户生成钱包地址
    */
   async generateWalletForUser(request: WalletGenerationRequest): Promise<GeneratedWallet> {
-    const { uid, enterpriseId, chainId } = request;
+    const { uid, enterpriseId, chainId, deterministic = true } = request;
 
     // 检查是否已存在钱包
     const existingWallet = await UserWallet.findOne({
@@ -143,6 +215,9 @@ export class WalletGenerationService {
     }
 
     logger.info(`开始为用户 ${uid} 在链 ${chainId} 上生成钱包`);
+
+    // 添加小延迟避免连续交易nonce冲突
+    await new Promise(resolve => setTimeout(resolve, 500));
 
     try {
       // 获取链配置
@@ -177,11 +252,58 @@ export class WalletGenerationService {
       // 连接到Factory合约
       const factoryContract = new ethers.Contract(factoryAddress, FACTORY_ABI, masterOperator);
 
-      // 调用Factory创建钱包
-      logger.info(`调用Factory合约创建钱包...`);
-      const tx = await factoryContract.createWallet(enterpriseContract.collectorContract, {
-        gasPrice: chainConfig.gasPrice ? BigInt(chainConfig.gasPrice) : undefined
-      });
+      // 获取动态Gas价格
+      const gasPrice = await this.getDynamicGasPrice(chainId);
+
+      let tx;
+      if (deterministic) {
+        // 先检查确定性地址是否已经部署
+        logger.info(`检查确定性钱包地址是否已部署 (UID: ${uid})...`);
+        const predictedAddress = await factoryContract.predictDeterministicWallet(
+          enterpriseContract.collectorContract,
+          uid
+        );
+        
+        // 检查该地址是否已经有合约代码
+        const code = await provider.getCode(predictedAddress);
+        if (code !== '0x') {
+          // 地址已经部署，直接返回
+          logger.info(`确定性钱包已存在: ${predictedAddress}`);
+          
+          // 保存到数据库（如果还没有记录）
+          await this.saveWalletToDatabase({
+            uid,
+            enterpriseId,
+            chainId,
+            address: predictedAddress,
+            txHash: '' // 已存在的钱包没有新的交易哈希
+          });
+
+          return {
+            address: predictedAddress,
+            txHash: '', // 已存在的钱包没有新的交易哈希
+            createdAt: new Date()
+          };
+        }
+
+        // 地址未部署，创建新钱包
+        logger.info(`调用Factory合约创建确定性钱包 (UID: ${uid})...`);
+        tx = await factoryContract.createDeterministicWallet(
+          enterpriseContract.collectorContract, 
+          uid,
+          {
+            gasPrice: gasPrice,
+            gasLimit: 300000 // 设置合理的Gas限制
+          }
+        );
+      } else {
+        // 使用随机地址创建钱包
+        logger.info(`调用Factory合约创建随机钱包...`);
+        tx = await factoryContract.createWallet(enterpriseContract.collectorContract, {
+          gasPrice: gasPrice,
+          gasLimit: 300000 // 设置合理的Gas限制
+        });
+      }
 
       logger.info(`钱包创建交易已发送: ${tx.hash}`);
 
@@ -228,6 +350,65 @@ export class WalletGenerationService {
 
     } catch (error) {
       logger.error(`钱包生成失败:`, error);
+      throw error;
+    }
+  }
+
+  /**
+   * 预测用户的确定性钱包地址（无需部署）
+   */
+  async predictDeterministicWallet(
+    uid: string, 
+    enterpriseId: string, 
+    chainId: string
+  ): Promise<PredictedWallet> {
+    try {
+      // 获取链配置
+      const chainConfig = this.chainConfigs.get(chainId);
+      if (!chainConfig) {
+        throw new Error(`不支持的链ID: ${chainId}`);
+      }
+
+      // 获取Factory合约地址
+      const factoryAddress = await factoryDeploymentService.getActiveFactory(chainId);
+      if (!factoryAddress) {
+        throw new Error(`链 ${chainId} 上没有活跃的Factory合约`);
+      }
+
+      // 获取Enterprise合约地址
+      const enterpriseContract = await enterpriseDeploymentService.getEnterpriseContract(
+        enterpriseId, 
+        chainId
+      );
+      if (!enterpriseContract) {
+        throw new Error(`企业 ${enterpriseId} 在链 ${chainId} 上没有部署合约`);
+      }
+
+      // 创建provider（只读）
+      const provider = new ethers.JsonRpcProvider(chainConfig.rpcUrl);
+      const factoryContract = new ethers.Contract(factoryAddress, FACTORY_ABI, provider);
+
+      // 预测地址
+      const predictedAddress = await factoryContract.predictDeterministicWallet(
+        enterpriseContract.collectorContract,
+        uid
+      );
+
+      // 检查是否已部署
+      const isDeployed = await factoryContract.isDeterministicWalletDeployed(
+        enterpriseContract.collectorContract,
+        uid
+      );
+
+      logger.info(`预测用户 ${uid} 在链 ${chainId} 上的确定性地址: ${predictedAddress} (已部署: ${isDeployed})`);
+
+      return {
+        address: predictedAddress,
+        isDeployed
+      };
+
+    } catch (error) {
+      logger.error(`预测确定性钱包地址失败:`, error);
       throw error;
     }
   }
@@ -369,11 +550,15 @@ export class WalletGenerationService {
 
     logger.info(`批量创建 ${newRequests.length} 个钱包`);
 
+    // 获取动态Gas价格
+    const gasPrice = await this.getDynamicGasPrice(chainId);
+
     const tx = await factoryContract.createWallets(
       enterpriseContract.collectorContract,
       newRequests.length,
       {
-        gasPrice: chainConfig.gasPrice ? BigInt(chainConfig.gasPrice) : undefined
+        gasPrice: gasPrice,
+        gasLimit: 500000 + (newRequests.length * 100000) // 基础50万 + 每个钱包10万Gas
       }
     );
 
@@ -436,6 +621,21 @@ export class WalletGenerationService {
     txHash: string;
   }): Promise<void> {
     try {
+      // 检查是否已存在相同的钱包记录
+      const existingWallet = await UserWallet.findOne({
+        where: {
+          uid: walletData.uid,
+          enterpriseId: walletData.enterpriseId,
+          chainId: walletData.chainId,
+          address: walletData.address
+        }
+      });
+
+      if (existingWallet) {
+        logger.info(`钱包记录已存在，跳过保存: ${walletData.address}`);
+        return;
+      }
+
       // 生成RSA密钥对（用于钱包签名）
       const { publicKey, privateKey } = await import('crypto').then(crypto => {
         const keyPair = crypto.generateKeyPairSync('rsa', {

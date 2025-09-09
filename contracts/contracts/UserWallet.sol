@@ -4,38 +4,13 @@ pragma solidity ^0.8.24;
 import "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import "@openzeppelin/contracts/utils/ReentrancyGuard.sol";
 
-// 接口定义：企业收集合约
-interface IEnterpriseCollector {
-    function onNativeTokenReceived(
-        uint256 amount,
-        address from
-    ) external;
-}
-
 // 接口定义：全局钱包工厂
 interface IGlobalWalletFactory {
-    function recordWalletFundsReceived(
+    function recordNativeTokenReceived(
         address enterpriseContract,
         address wallet,
-        address token,
         uint256 amount,
         address from
-    ) external;
-    
-    function recordWalletFundsCollected(
-        address enterpriseContract,
-        address wallet,
-        address token,
-        uint256 amount,
-        address collector
-    ) external;
-    
-    function recordWalletFundsWithdrawn(
-        address enterpriseContract,
-        address wallet,
-        address token,
-        uint256 amount,
-        address to
     ) external;
 }
 
@@ -74,17 +49,18 @@ contract UserWallet is ReentrancyGuard {
         _;
     }
 
-    modifier onlyAuthorized() {
-        require(
-            msg.sender == enterpriseCollector ||
-            msg.sender == factory,
-            "Unauthorized access"
-        );
+    modifier onlyEnterpriseCollector() {
+        require(msg.sender == enterpriseCollector, "Only enterprise collector");
+        _;
+    }
+
+    modifier onlyFactory() {
+        require(msg.sender == factory, "Only factory");
         _;
     }
 
     /**
-     * @dev 初始化钱包
+     * @dev 初始化钱包（仅工厂可调用）
      */
     function initialize(
         address _factory,
@@ -93,6 +69,8 @@ contract UserWallet is ReentrancyGuard {
         require(!initialized, "Already initialized");
         require(_factory != address(0), "Invalid factory");
         require(_enterpriseCollector != address(0), "Invalid collector");
+        // 确保只有工厂可以初始化
+        require(msg.sender == _factory, "Only factory can initialize");
 
         factory = _factory;
         enterpriseCollector = _enterpriseCollector;
@@ -125,135 +103,79 @@ contract UserWallet is ReentrancyGuard {
     function _handleNativeTokenReceived(address from, uint256 amount) private {
         emit NativeTokenReceived(from, amount);
 
-        // 通知企业收集合约
-        _notifyCollector(amount, from);
-        
-        // 记录到Factory (集中化事件)
+        // 直接记录到Factory (集中化事件)
         _recordFundsReceived(address(0), amount, from);
     }
 
 
-    /**
-     * @dev 通知企业收集合约（仅限Native Token）
-     */
-    function _notifyCollector(uint256 amount, address from) private {
-        try IEnterpriseCollector(enterpriseCollector).onNativeTokenReceived(
-            amount, from
-        ) {
-            // 通知成功
-        } catch {
-            // 通知失败，继续执行（不阻断主流程）
-        }
-    }
 
     /**
-     * @dev 记录资金接收事件到Factory (集中化事件记录)
+     * @dev 记录Native Token接收事件到Factory (集中化事件记录)
      */
     function _recordFundsReceived(address token, uint256 amount, address from) private {
-        try IGlobalWalletFactory(factory).recordWalletFundsReceived(
-            enterpriseCollector, // 企业合约地址
-            address(this),       // 钱包地址
-            token,               // 代币地址 (0x0表示原生代币)
-            amount,              // 金额
-            from                 // 发送方
-        ) {
-            // 记录成功
-        } catch {
-            // 记录失败，不阻断主流程
+        // 只记录Native Token接收事件，ERC20代币通过监听代币合约的Transfer事件
+        if (token == address(0)) {
+            try IGlobalWalletFactory(factory).recordNativeTokenReceived(
+                enterpriseCollector, // 企业合约地址
+                address(this),       // 钱包地址
+                amount,              // 金额
+                from                 // 发送方
+            ) {
+                // 记录成功
+            } catch {
+                // 记录失败，不阻断主流程
+            }
         }
     }
 
-    /**
-     * @dev 记录资金收集事件到Factory
-     */
-    function _recordFundsCollected(address token, uint256 amount, address collector) private {
-        try IGlobalWalletFactory(factory).recordWalletFundsCollected(
-            enterpriseCollector, // 企业合约地址
-            address(this),       // 钱包地址
-            token,               // 代币地址
-            amount,              // 金额
-            collector            // 收集者
-        ) {
-            // 记录成功
-        } catch {
-            // 记录失败，不阻断主流程
-        }
-    }
 
     /**
-     * @dev 记录资金提现事件到Factory
-     */
-    function _recordFundsWithdrawn(address token, uint256 amount, address to) private {
-        try IGlobalWalletFactory(factory).recordWalletFundsWithdrawn(
-            enterpriseCollector, // 企业合约地址
-            address(this),       // 钱包地址
-            token,               // 代币地址
-            amount,              // 金额
-            to                   // 接收方
-        ) {
-            // 记录成功
-        } catch {
-            // 记录失败，不阻断主流程
-        }
-    }
-
-    /**
-     * @dev 转出Token（仅授权地址可调用）
+     * @dev 转出Token全部余额（仅企业收集合约可调用）
      */
     function transferToken(
         address token,
-        address to,
-        uint256 amount
-    ) external onlyAuthorized onlyInitialized nonReentrant {
+        address to
+    ) external onlyEnterpriseCollector onlyInitialized nonReentrant {
         require(to != address(0), "Invalid recipient");
-        require(amount > 0, "Invalid amount");
 
+        uint256 amount;
         if (token == address(0)) {
-            require(address(this).balance >= amount, "Insufficient native balance");
+            amount = address(this).balance;
+            require(amount > 0, "No native balance");
             payable(to).transfer(amount);
         } else {
-            require(IERC20(token).balanceOf(address(this)) >= amount, "Insufficient token balance");
+            amount = IERC20(token).balanceOf(address(this));
+            require(amount > 0, "No token balance");
             _safeTransfer(token, to, amount);
         }
 
         emit TokenTransferred(token, to, amount, msg.sender);
-        
-        // 记录到Factory (集中化事件) - 如果是收集操作
-        if (to == enterpriseCollector || msg.sender == enterpriseCollector) {
-            _recordFundsCollected(token, amount, msg.sender);
-        } else {
-            // 其他转出操作记录为提现
-            _recordFundsWithdrawn(token, amount, to);
-        }
     }
 
     /**
-     * @dev 批量转出Token
+     * @dev 批量转出Token全部余额（仅企业收集合约可调用）
      */
     function batchTransferTokens(
         address[] calldata tokens,
-        address[] calldata recipients,
-        uint256[] calldata amounts
-    ) external onlyAuthorized onlyInitialized nonReentrant {
-        require(
-            tokens.length == recipients.length && 
-            recipients.length == amounts.length, 
-            "Array length mismatch"
-        );
+        address[] calldata recipients
+    ) external onlyEnterpriseCollector onlyInitialized nonReentrant {
+        require(tokens.length == recipients.length, "Array length mismatch");
         
         for (uint256 i = 0; i < tokens.length; i++) {
             address token = tokens[i];
             address to = recipients[i];
-            uint256 amount = amounts[i];
             
-            if (to != address(0) && amount > 0) {
+            if (to != address(0)) {
+                uint256 amount;
                 if (token == address(0)) {
-                    if (address(this).balance >= amount) {
+                    amount = address(this).balance;
+                    if (amount > 0) {
                         payable(to).transfer(amount);
                         emit TokenTransferred(token, to, amount, msg.sender);
                     }
                 } else {
-                    if (IERC20(token).balanceOf(address(this)) >= amount) {
+                    amount = IERC20(token).balanceOf(address(this));
+                    if (amount > 0) {
                         _safeTransfer(token, to, amount);
                         emit TokenTransferred(token, to, amount, msg.sender);
                     }
@@ -264,14 +186,6 @@ contract UserWallet is ReentrancyGuard {
 
 
 
-    /**
-     * @dev 更新企业收集合约地址（仅工厂）
-     */
-    function updateEnterpriseCollector(address newCollector) external {
-        require(msg.sender == factory, "Only factory");
-        require(newCollector != address(0), "Invalid collector address");
-        enterpriseCollector = newCollector;
-    }
 
     /**
      * @dev 安全转账函数 - 兼容TRON USDT等没有返回值的代币
@@ -293,15 +207,19 @@ contract UserWallet is ReentrancyGuard {
     }
 
     /**
-     * @dev 紧急提取功能（仅工厂）
+     * @dev 紧急提取功能（仅企业收集合约，用于紧急情况下的资金救援）
      */
-    function emergencyWithdraw(address token, address to, uint256 amount) external {
-        require(msg.sender == factory, "Only factory");
+    function emergencyWithdraw(address token, address to) external onlyEnterpriseCollector {
         require(to != address(0), "Invalid recipient");
         
+        uint256 amount;
         if (token == address(0)) {
+            amount = address(this).balance;
+            require(amount > 0, "No native balance");
             payable(to).transfer(amount);
         } else {
+            amount = IERC20(token).balanceOf(address(this));
+            require(amount > 0, "No token balance");
             _safeTransfer(token, to, amount);
         }
         

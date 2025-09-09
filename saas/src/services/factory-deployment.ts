@@ -7,6 +7,7 @@ import { createLogger } from '../utils/logger';
 import { CryptoUtils } from '../utils/crypto';
 import { GlobalContract } from '../models/contracts';
 import config from '../config';
+import { abiLoader } from '../config/abi-config';
 
 const logger = createLogger('FactoryDeployment');
 
@@ -17,22 +18,13 @@ export interface ChainConfig {
   slip44: number;
   evmChainId?: number;
   rpcUrl: string;
-  gasPrice?: string;
+  gasPrice?: string | null; // 允许null表示动态获取
   gasLimit?: string;
   deployerPrivateKey: string; // SaaS管理员部署私钥
 }
 
-// Factory合约ABI（简化版本）
-const FACTORY_ABI = [
-  "constructor()",
-  "function createWallet(address enterpriseContract) external returns (address)",
-  "function createWallets(address enterpriseContract, uint256 count) external returns (address[])",
-  "function setMasterOperator(address newOperator) external",
-  "function masterOperator() external view returns (address)",
-  "function totalWallets() external view returns (uint256)",
-  "event WalletCreated(address indexed wallet, address indexed enterpriseContract)",
-  "event MasterOperatorUpdated(address indexed oldOperator, address indexed newOperator)"
-];
+// Factory合约ABI - 从文件加载
+const FACTORY_ABI = abiLoader.loadABI('GlobalWalletFactory');
 
 export class FactoryDeploymentService {
   private chainConfigs: Map<string, ChainConfig> = new Map();
@@ -52,8 +44,19 @@ export class FactoryDeploymentService {
       slip44: 60,
       evmChainId: 1,
       rpcUrl: process.env.ETH_RPC_URL || 'https://eth-mainnet.g.alchemy.com/v2/your-api-key',
-      gasPrice: '20000000000', // 20 Gwei
+      gasPrice: null, // 动态获取
       deployerPrivateKey: process.env.SAAS_DEPLOYER_ETH_PRIVATE_KEY || ''
+    });
+
+    // BSC主网 (SLIP44: 714, EVM Chain ID: 56)
+    this.chainConfigs.set('714', {
+      chainId: '714',
+      name: 'BSC Mainnet',
+      slip44: 714,
+      evmChainId: 56,
+      rpcUrl: process.env.BSC_RPC_URL || 'https://bsc-dataseed.binance.org/',
+      gasPrice: null, // 动态获取
+      deployerPrivateKey: process.env.SAAS_DEPLOYER_BSC_PRIVATE_KEY || ''
     });
 
     // BSC测试网 (ChainID: 97)
@@ -63,7 +66,7 @@ export class FactoryDeploymentService {
       slip44: 714,
       evmChainId: 97,
       rpcUrl: process.env.BSC_TESTNET_RPC_URL || 'https://data-seed-prebsc-1-s1.binance.org:8545/',
-      gasPrice: '10000000000', // 10 Gwei
+      gasPrice: null, // 动态获取
       deployerPrivateKey: process.env.SAAS_DEPLOYER_BSC_PRIVATE_KEY || ''
     });
 
@@ -74,7 +77,7 @@ export class FactoryDeploymentService {
       slip44: 966,
       evmChainId: 137,
       rpcUrl: process.env.POLYGON_RPC_URL || 'https://polygon-rpc.com',
-      gasPrice: '30000000000', // 30 Gwei
+      gasPrice: null, // 动态获取
       deployerPrivateKey: process.env.SAAS_DEPLOYER_POLYGON_PRIVATE_KEY || ''
     });
 
@@ -95,7 +98,7 @@ export class FactoryDeploymentService {
       slip44: 9001,
       evmChainId: 42161,
       rpcUrl: process.env.ARBITRUM_RPC_URL || 'https://arb1.arbitrum.io/rpc',
-      gasPrice: '1000000000', // 1 Gwei
+      gasPrice: null, // 动态获取
       deployerPrivateKey: process.env.SAAS_DEPLOYER_ARBITRUM_PRIVATE_KEY || ''
     });
 
@@ -106,7 +109,7 @@ export class FactoryDeploymentService {
       slip44: 614,
       evmChainId: 10,
       rpcUrl: process.env.OPTIMISM_RPC_URL || 'https://mainnet.optimism.io',
-      gasPrice: '1000000000', // 1 Gwei
+      gasPrice: null, // 动态获取
       deployerPrivateKey: process.env.SAAS_DEPLOYER_OPTIMISM_PRIVATE_KEY || ''
     });
 
@@ -163,10 +166,14 @@ export class FactoryDeploymentService {
         signer
       );
 
-      // 部署合约
+      // 获取当前链上Gas价格
+      const feeData = await provider.getFeeData();
+      logger.info(`链上Gas价格: ${feeData.gasPrice ? ethers.formatUnits(feeData.gasPrice, 'gwei') : 'N/A'} Gwei`);
+
+      // 部署合约 - 使用链上Gas价格而不是硬编码
       const deployTx = await contractFactory.deploy({
-        gasPrice: chainConfig.gasPrice ? BigInt(chainConfig.gasPrice) : undefined,
-        gasLimit: chainConfig.gasLimit ? BigInt(chainConfig.gasLimit) : undefined
+        gasPrice: feeData.gasPrice || undefined, // 使用链上实际Gas价格
+        gasLimit: 2000000 // 2M Gas足够部署Factory合约
       });
 
       logger.info(`Factory合约部署交易已发送: ${deployTx.deploymentTransaction()?.hash}`);
@@ -234,16 +241,28 @@ export class FactoryDeploymentService {
    * 实际项目中应该从编译结果读取
    */
   private async getFactoryBytecode(): Promise<string> {
-    // 这里应该读取编译后的合约字节码
-    // 可以从 contracts/artifacts/ 目录读取
-    // 或者从环境变量配置
-    
-    const bytecode = process.env.FACTORY_CONTRACT_BYTECODE;
-    if (!bytecode) {
-      throw new Error('Factory合约字节码未配置，请设置 FACTORY_CONTRACT_BYTECODE 环境变量');
+    try {
+      const fs = require('fs');
+      const path = require('path');
+      
+      // 合约编译结果路径
+      const contractPath = path.join(__dirname, '../../../contracts/artifacts/contracts/GlobalWalletFactory.sol/GlobalWalletFactory.json');
+      
+      if (!fs.existsSync(contractPath)) {
+        throw new Error(`合约编译结果不存在: ${contractPath}`);
+      }
+      
+      const contractJson = JSON.parse(fs.readFileSync(contractPath, 'utf8'));
+      
+      if (!contractJson.bytecode) {
+        throw new Error('合约字节码不存在于编译结果中');
+      }
+      
+      return contractJson.bytecode;
+    } catch (error) {
+      logger.error('读取Factory合约字节码失败:', error);
+      throw new Error(`无法读取Factory合约字节码: ${error instanceof Error ? error.message : '未知错误'}`);
     }
-
-    return bytecode;
   }
 
   /**

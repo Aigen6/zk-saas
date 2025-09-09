@@ -3,6 +3,7 @@
  * 统一管理链信息、Token信息等
  */
 import { ChainId, TokenId } from '../types';
+import { ChainConfigManager } from './chain-config';
 
 export class ChainHelpers {
   /**
@@ -160,23 +161,11 @@ export class ChainHelpers {
   }
 
   /**
-   * 验证地址格式 (SLIP44标准)
+   * 验证地址格式 (使用统一的chain-config验证)
    */
   static validateAddress(address: string, chainId: ChainId): boolean {
-    const evmChains = [ChainId.ETHEREUM, ChainId.BSC, ChainId.POLYGON, ChainId.ARBITRUM, ChainId.OPTIMISM];
-    
-    if (evmChains.includes(chainId)) {
-      return /^0x[a-fA-F0-9]{40}$/.test(address);
-    }
-    
-    switch (chainId) {
-      case ChainId.TRON:
-        return /^T[A-Za-z0-9]{33}$/.test(address);
-      case ChainId.BITCOIN:
-        return /^[13][a-km-zA-HJ-NP-Z1-9]{25,34}$/.test(address) || /^bc1[a-z0-9]{39,59}$/.test(address);
-      default:
-        return false;
-    }
+    // 委托给统一的链配置管理器
+    return ChainConfigManager.validateAddress(address, chainId.toString());
   }
 
   /**

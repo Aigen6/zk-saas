@@ -54,7 +54,7 @@ export const commonValidation = {
     'any.required': 'UID是必填参数'
   }),
 
-  chainId: Joi.string().valid('0', '60', '97', '195').required().messages({
+  chainId: Joi.string().valid('0', '60', '97', '195', '714').required().messages({
     'any.only': 'chainId必须是支持的区块链网络ID',
     'any.required': 'chainId是必填参数'
   }),

@@ -200,10 +200,10 @@ export class EnterpriseController {
 
       // 自动部署Enterprise合约到支持的链
       try {
-        logger.info(`开始为企业 ${enterprise.id} 部署合约到链: ${supportedChains || ['60', '97', '195']}`);
+        logger.info(`开始为企业 ${enterprise.id} 部署合约到链: ${supportedChains || ['60', '714', '195']}`);
         const deploymentResults = await enterpriseDeploymentService.deployEnterpriseToMultipleChains(
           enterprise.id,
-          supportedChains || ['60', '97', '195']
+          supportedChains || ['60', '714', '195']
         );
         logger.info(`企业 ${enterprise.id} 合约部署完成:`, deploymentResults);
       } catch (deployError) {
@@ -268,7 +268,7 @@ export class EnterpriseController {
         // 在支持的链上部署Enterprise合约
         const deploymentResults = await enterpriseDeploymentService.deployEnterpriseToMultipleChains(
           enterpriseId,
-          supportedChains || ['60', '97', '195']
+          supportedChains || ['60', '714', '195']
         );
 
         logger.info(`企业 ${enterpriseId} 审核通过，合约部署结果:`, deploymentResults);

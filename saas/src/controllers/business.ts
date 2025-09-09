@@ -4,9 +4,10 @@
  */
 import { Request, Response } from 'express';
 import { UserWallet, WithdrawalRecord, PaymentOrder, DepositRecord } from '../models/index';
-import { SecureTransferService } from '../services/secure-transfer';
+import { TransferScheduler } from '../services/transfer-scheduler';
 import { walletGenerationService } from '../services/wallet-generation';
 import { CryptoUtils } from '../utils/crypto';
+import { IdGenerator } from '../utils/id-generator';
 import { ChainHelpers } from '../utils/chain-helpers';
 import { createLogger } from '../utils/logger';
 import { ErrorCode, ApiResponse, ChainId, TokenId, WithdrawalStatus, OrderStatus } from '../types';
@@ -115,11 +116,12 @@ export class BusinessController {
       const { uid, chainId } = req.body;
       const enterprise = req.enterprise!;
 
-      // 通过区块链服务生成真实的钱包地址
+      // 通过区块链服务生成真实的钱包地址（默认使用确定性地址）
       const generatedWallet = await walletGenerationService.generateWalletForUser({
         uid,
         enterpriseId: enterprise.id,
-        chainId
+        chainId,
+        deterministic: true
       });
 
       // 获取钱包记录
@@ -154,6 +156,101 @@ export class BusinessController {
       } as ApiResponse);
     } catch (error) {
       logger.error('生成充值地址失败:', error);
+      res.status(500).json({
+        success: false,
+        errorCode: ErrorCode.INTERNAL_SERVER_ERROR,
+        message: error instanceof Error ? error.message : '服务器内部错误',
+        timestamp: Date.now(),
+      } as ApiResponse);
+    }
+  }
+
+  /**
+   * @swagger
+   * /deposit/predict-address:
+   *   post:
+   *     tags:
+   *       - 业务接口
+   *     summary: 预测确定性充值地址
+   *     description: 预测用户在指定链上的确定性钱包地址，无需实际部署合约
+   *     security:
+   *       - ApiKeyAuth: []
+   *       - SignatureAuth: []
+   *     requestBody:
+   *       required: true
+   *       content:
+   *         application/json:
+   *           schema:
+   *             type: object
+   *             required:
+   *               - uid
+   *               - chainId
+   *             properties:
+   *               uid:
+   *                 type: string
+   *                 description: 用户唯一标识符
+   *                 example: "user123"
+   *               chainId:
+   *                 type: string
+   *                 description: 区块链网络ID
+   *                 example: "714"
+   *     responses:
+   *       200:
+   *         description: 地址预测成功
+   *         content:
+   *           application/json:
+   *             schema:
+   *               type: object
+   *               properties:
+   *                 success:
+   *                   type: boolean
+   *                   example: true
+   *                 data:
+   *                   type: object
+   *                   properties:
+   *                     predictedAddress:
+   *                       type: string
+   *                       description: 预测的确定性地址
+   *                       example: "0x1234567890123456789012345678901234567890"
+   *                     isDeployed:
+   *                       type: boolean
+   *                       description: 地址是否已部署
+   *                       example: false
+   *                     chainId:
+   *                       type: string
+   *                       example: "714"
+   *                 message:
+   *                   type: string
+   *                   example: "地址预测成功"
+   *                 timestamp:
+   *                   type: number
+   *                   example: 1703123456789
+   */
+  static async predictDepositAddress(req: Request, res: Response) {
+    try {
+      const { uid, chainId } = req.body;
+      const enterprise = req.enterprise!;
+
+      // 预测确定性钱包地址
+      const prediction = await walletGenerationService.predictDeterministicWallet(
+        uid,
+        enterprise.id,
+        chainId
+      );
+
+      res.json({
+        success: true,
+        data: {
+          predictedAddress: prediction.address,
+          isDeployed: prediction.isDeployed,
+          chainId
+        },
+        message: '地址预测成功',
+        timestamp: Date.now(),
+      } as ApiResponse);
+
+    } catch (error) {
+      logger.error('预测充值地址失败:', error);
       res.status(500).json({
         success: false,
         errorCode: ErrorCode.INTERNAL_SERVER_ERROR,
@@ -298,7 +395,7 @@ export class BusinessController {
       }
 
       // 创建提现记录
-      const withdrawalId = CryptoUtils.generateUUIDv7();
+      const withdrawalId = IdGenerator.generateUUID(); // 修复：使用UUID而不是自定义格式
       const withdrawal = await WithdrawalRecord.create({
         id: withdrawalId,
         uid,
@@ -637,7 +734,9 @@ export class BusinessController {
       await withdrawal.update({ status: 1 });
 
       // 执行安全转账
-      const transferResult = await SecureTransferService.executeSecureWithdrawal(
+      // 使用合并后的TransferScheduler执行安全转账
+      const transferScheduler = new TransferScheduler();
+      const transferResult = await transferScheduler.executeSecureWithdrawal(
         enterprise.id,
         withdrawal.id,
         withdrawal.targetAddress,
@@ -718,7 +817,9 @@ export class BusinessController {
       }));
 
       // 执行批量安全转账
-      const batchResult = await SecureTransferService.executeBatchSecureTransfer(batchRequests);
+      // 使用合并后的TransferScheduler执行批量安全转账
+      const transferScheduler = new TransferScheduler();
+      const batchResult = await transferScheduler.executeBatchSecureTransfer(batchRequests);
 
       logger.info(`批量转账执行完成: 总请求 ${batchResult.length}`);
 

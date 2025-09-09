@@ -39,6 +39,11 @@ zk_saas/
 │   ├── dist/                # 编译产物
 │   ├── package.json         # 依赖配置
 │   └── tsconfig.json        # TS配置
+├── 📁 b-side-examples/      # B端用户集成示例
+│   ├── 1-basic-integration/ # 基础集成示例
+│   ├── 4-utilities/        # 工具类和辅助函数
+│   ├── config/             # 配置文件
+│   └── README.md           # 使用文档
 ├── 📁 e2e-tests/            # 端到端测试
 │   ├── 1-admin-initialization/ # 管理员初始化
 │   ├── 2-b-side-e2e/       # B端业务测试
@@ -131,6 +136,40 @@ npm test
 - [⚙️ 区块链扫描配置](./SAAS_BLOCKSCANNER_CONFIG.md)
 - [🔌 API接口文档](./paymaster-api.md)
 - [🧪 E2E测试说明](./e2e-tests/README.md)
+- [💼 B端用户集成示例](./b-side-examples/README.md)
+
+## 💼 B端用户集成
+
+### 快速开始
+
+```bash
+# 进入B端集成示例目录
+cd b-side-examples
+
+# 快速环境设置
+./quick-start.sh
+
+# 启动交互式示例菜单
+npm start
+```
+
+### 主要功能
+
+- ✅ **企业注册和认证管理**
+- ✅ **充值地址生成和管理**
+- ✅ **支付订单创建和处理**
+- ✅ **提现申请和状态监控**
+- ✅ **自动归集和批量操作**
+- ✅ **Webhook集成和实时通知**
+
+### 示例类别
+
+- **基础集成示例**: 展示核心功能的基本用法
+- **高级功能示例**: 展示高级特性和配置
+- **完整工作流示例**: 展示真实业务场景的集成
+- **工具和配置**: 辅助工具和配置管理
+
+详细使用说明请查看 [B端用户集成示例文档](./b-side-examples/README.md)
 
 ## 🧪 测试
 

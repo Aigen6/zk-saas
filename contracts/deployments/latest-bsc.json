@@ -1,0 +1,20 @@
+{
+  "network": "bsc",
+  "chainId": "56",
+  "timestamp": "2025-09-06T18:32:06.450Z",
+  "deployer": "0x9F537216EE9AC756DfD4b117B74870C8AcAaFE63",
+  "contracts": {
+    "GlobalWalletFactory": {
+      "proxy": "0x8714c6eE380439e3bb50fc8804E4421Cbfa23e85",
+      "implementation": "0xbBE4fc36088bB90A8649acf94c09646E803B0D94",
+      "admin": "0x0000000000000000000000000000000000000000",
+      "version": "2.0.0",
+      "masterOperator": "0x9F537216EE9AC756DfD4b117B74870C8AcAaFE63",
+      "owner": "0x9F537216EE9AC756DfD4b117B74870C8AcAaFE63"
+    }
+  },
+  "gasUsed": {
+    "deployment": "待填入",
+    "initialization": "待填入"
+  }
+}

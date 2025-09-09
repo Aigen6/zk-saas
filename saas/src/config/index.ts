@@ -60,6 +60,20 @@ export interface CollectionConfig {
   gasLimit: number;
 }
 
+export interface SchedulerConfig {
+  enabled: boolean;
+  // 余额扫描任务间隔 (秒)
+  balanceScanInterval: number;
+  // 转账执行任务间隔 (秒)
+  transferExecInterval: number;
+  // Webhook重试任务间隔 (秒)
+  webhookRetryInterval: number;
+  // 手动触发模式 (true时不自动运行定时任务)
+  manualMode: boolean;
+  // 测试模式 (true时跳过签名验证)
+  testMode?: boolean;
+}
+
 export interface TokenConfig {
   symbol: string;
   decimals: number;
@@ -74,6 +88,11 @@ export interface TokensConfig {
   tron: Record<string, TokenConfig>;
 }
 
+export interface ABIConfig {
+  local_abi_directory: string;
+  abi_mapping?: Record<string, string>;
+}
+
 export interface AppConfig {
   nodeEnv: string;
   port: number;
@@ -86,7 +105,9 @@ export interface AppConfig {
   crypto: CryptoConfig;
   webhook: WebhookConfig;
   collection: CollectionConfig;
+  scheduler: SchedulerConfig;
   tokens: TokensConfig;
+  abi: ABIConfig;
   logLevel: string;
   logFilePath: string;
 }
@@ -149,6 +170,15 @@ const config: AppConfig = {
   collection: {
     intervalMinutes: parseInt(process.env.COLLECTION_INTERVAL_MINUTES || '60', 10),
     gasLimit: parseInt(process.env.COLLECTION_GAS_LIMIT || '200000', 10),
+  },
+  
+  scheduler: {
+    enabled: process.env.SCHEDULER_ENABLED !== 'false',
+    balanceScanInterval: parseInt(process.env.BALANCE_SCAN_INTERVAL || '600', 10), // 10分钟
+    transferExecInterval: parseInt(process.env.TRANSFER_EXEC_INTERVAL || '120', 10), // 2分钟
+    webhookRetryInterval: parseInt(process.env.WEBHOOK_RETRY_INTERVAL || '30', 10), // 30秒
+    manualMode: process.env.SCHEDULER_MANUAL_MODE === 'true',
+    testMode: process.env.NODE_ENV === 'test' || process.env.SCHEDULER_TEST_MODE === 'true' // 测试模式跳过签名验证
   },
   
   // 代币配置
@@ -215,6 +245,17 @@ const config: AppConfig = {
         contractAddress: 'TR7NHqjeKQxGTCi8q8ZY4pL8otSzgjLj6t',
         name: 'Tether USD (TRON)'
       }
+    }
+  },
+  
+  // ABI配置
+  abi: {
+    local_abi_directory: process.env.ABI_DIRECTORY || '../../contracts/artifacts/contracts',
+    abi_mapping: {
+      'globalwalletfactory': 'GlobalWalletFactory.sol/GlobalWalletFactory.json',
+      'enterprisecollector': 'EnterpriseCollector.sol/EnterpriseCollector.json',
+      'userwallet': 'UserWallet.sol/UserWallet.json',
+      'testusdt': 'TestUSDT.sol/TestUSDT.json'
     }
   },
   

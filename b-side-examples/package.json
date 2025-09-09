@@ -1,0 +1,104 @@
+{
+  "name": "zk-saas-b-side-examples",
+  "version": "1.0.0",
+  "description": "ZK SaaS B端用户集成示例",
+  "main": "index.js",
+  "scripts": {
+    "start": "node index.js",
+    "dev": "NODE_ENV=development node index.js",
+    "prod": "NODE_ENV=production node index.js",
+    
+    "example:enterprise": "node 1-basic-integration/enterprise-registration.js",
+    "example:address": "node 1-basic-integration/address-generation.js",
+    "example:payment": "node 1-basic-integration/payment-order.js",
+    "example:withdrawal": "node 1-basic-integration/withdrawal-request.js",
+    "example:query": "node 1-basic-integration/query-operations.js",
+    
+    "example:auto-collection": "node 2-advanced-features/auto-collection.js",
+    "example:webhook": "node 2-advanced-features/webhook-integration.js",
+    "example:batch": "node 2-advanced-features/batch-operations.js",
+    "example:monitoring": "node 2-advanced-features/monitoring-setup.js",
+    "example:error-handling": "node 2-advanced-features/error-handling.js",
+    
+    "example:ecommerce": "node 3-complete-workflows/e-commerce-integration.js",
+    "example:gaming": "node 3-complete-workflows/gaming-platform.js",
+    "example:financial": "node 3-complete-workflows/financial-service.js",
+    "example:multichain": "node 3-complete-workflows/multi-chain-support.js",
+    
+    "test": "npm run test:basic && npm run test:advanced && npm run test:workflows",
+    "test:basic": "npm run example:enterprise && npm run example:address && npm run example:payment",
+    "test:advanced": "npm run example:auto-collection && npm run example:webhook",
+    "test:workflows": "npm run example:ecommerce",
+    
+    "setup": "npm run setup:env && npm run setup:keys && npm run setup:logs",
+    "setup:env": "cp config/example.env .env",
+    "setup:keys": "node scripts/generate-keys.js",
+    "setup:logs": "mkdir -p logs && touch logs/app.log",
+    
+    "clean": "npm run clean:logs && npm run clean:reports",
+    "clean:logs": "rm -rf logs/*.log",
+    "clean:reports": "rm -rf test-reports/*",
+    
+    "lint": "eslint . --ext .js",
+    "lint:fix": "eslint . --ext .js --fix",
+    
+    "docs": "jsdoc -c jsdoc.conf.json",
+    "docs:serve": "http-server ./docs -p 8080",
+    
+    "health": "node scripts/health-check.js",
+    "version": "node scripts/version-info.js"
+  },
+  "keywords": [
+    "zk-saas",
+    "blockchain",
+    "payment",
+    "integration",
+    "examples",
+    "b-side",
+    "enterprise"
+  ],
+  "author": "ZK SaaS Team",
+  "license": "MIT",
+  "dependencies": {
+    "axios": "^1.6.0",
+    "colors": "^1.4.0",
+    "crypto-js": "^4.2.0",
+    "dotenv": "^16.3.1",
+    "node-forge": "^1.3.1",
+    "uuid": "^9.0.1"
+  },
+  "devDependencies": {
+    "eslint": "^8.50.0",
+    "jsdoc": "^4.0.2",
+    "http-server": "^14.1.1",
+    "nodemon": "^3.0.1"
+  },
+  "engines": {
+    "node": ">=16.0.0",
+    "npm": ">=8.0.0"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git@github.com:QuantrixLab/zk-saas.git",
+    "directory": "e2e-tests/b-side-examples"
+  },
+  "homepage": "https://github.com/QuantrixLab/zk-saas/tree/main/e2e-tests/b-side-examples#readme",
+  "bugs": {
+    "url": "https://github.com/QuantrixLab/zk-saas/issues"
+  },
+  "files": [
+    "1-basic-integration/",
+    "2-advanced-features/",
+    "3-complete-workflows/",
+    "4-utilities/",
+    "config/",
+    "scripts/",
+    "README.md",
+    "package.json"
+  ],
+  "directories": {
+    "example": ".",
+    "lib": "4-utilities",
+    "test": "test"
+  }
+}

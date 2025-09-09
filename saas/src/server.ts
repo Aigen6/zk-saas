@@ -97,9 +97,14 @@ const limiter = rateLimit({
   legacyHeaders: false,
 });
 
-app.use('/api/external', limiter);
+app.use('/api', limiter);
 
 // ==================== Swagger文档配置 ====================
+
+import { generateSwaggerSpec } from './swagger/swagger-config';
+
+// 生成Swagger规范
+const specs = generateSwaggerSpec();
 
 const swaggerOptions = {
   definition: {
@@ -119,11 +124,11 @@ const swaggerOptions = {
     },
     servers: [
       {
-        url: 'http://localhost:3000/api/external',
+        url: 'http://localhost:3000/api',
         description: '本地开发环境',
       },
       {
-        url: 'https://frontend.priswap.network/api/external',
+        url: 'https://frontend.priswap.network/api',
         description: '生产环境',
       },
     ],
@@ -351,11 +356,7 @@ const swaggerOptions = {
   ], // Swagger注释的文件路径
 };
 
-console.log('Swagger扫描路径:', swaggerOptions.apis);
-console.log('当前目录:', __dirname);
-const specs = swaggerJsdoc(swaggerOptions);
-console.log('Swagger规范生成结果:', Object.keys(specs));
-console.log('发现的路径数量:', Object.keys((specs as any).paths || {}).length);
+// 使用生成的Swagger规范
 
 // Swagger JSON端点
 app.get('/api/docs/swagger.json', (req, res) => {
@@ -375,7 +376,7 @@ app.use('/api/docs', swaggerUi.serve, swaggerUi.setup(specs, {
 // ==================== 路由配置 ====================
 
 // API路由
-app.use('/api/external', routes);
+app.use('/api', routes);
 
 // 根路径重定向到文档
 app.get('/', (req, res) => {

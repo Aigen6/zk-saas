@@ -1,0 +1,390 @@
+# =============================================================================
+# ZK SaaS 生产环境 Docker Compose 配置
+# =============================================================================
+# 
+# 生产环境配置，包含：
+# - 资源限制
+# - 安全配置
+# - 监控和日志
+# - 高可用配置
+#
+# 使用方法：
+#   docker-compose -f docker-compose.prod.yml up -d
+#
+# =============================================================================
+
+version: '3.8'
+
+services:
+  # =============================================================================
+  # PostgreSQL 数据库 - 生产配置
+  # =============================================================================
+  postgres:
+    image: postgres:15-alpine
+    container_name: zk-saas-postgres-prod
+    restart: always
+    environment:
+      POSTGRES_DB: ${DB_NAME:-paymaster_saas}
+      POSTGRES_USER: ${DB_USER:-postgres}
+      POSTGRES_PASSWORD_FILE: /run/secrets/postgres_password
+      POSTGRES_INITDB_ARGS: "--encoding=UTF8 --locale=C"
+    ports:
+      - "127.0.0.1:5432:5432"  # 只绑定本地接口
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./backups:/backups
+    networks:
+      - zk-saas-internal
+    secrets:
+      - postgres_password
+    deploy:
+      resources:
+        limits:
+          memory: 2G
+          cpus: '1.0'
+        reservations:
+          memory: 1G
+          cpus: '0.5'
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER:-postgres} -d ${DB_NAME:-paymaster_saas}"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 60s
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "100m"
+        max-file: "3"
+
+  # =============================================================================
+  # Redis 缓存 - 生产配置
+  # =============================================================================
+  redis:
+    image: redis:7-alpine
+    container_name: zk-saas-redis-prod
+    restart: always
+    ports:
+      - "127.0.0.1:6379:6379"
+    volumes:
+      - redis_data:/data
+      - ./redis.conf:/usr/local/etc/redis/redis.conf:ro
+    networks:
+      - zk-saas-internal
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+          cpus: '0.5'
+        reservations:
+          memory: 256M
+          cpus: '0.25'
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+    command: redis-server /usr/local/etc/redis/redis.conf
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "50m"
+        max-file: "3"
+
+  # =============================================================================
+  # NATS 消息队列 - 生产配置
+  # =============================================================================
+  nats:
+    image: nats:2.10-alpine
+    container_name: zk-saas-nats-prod
+    restart: always
+    ports:
+      - "127.0.0.1:4222:4222"
+      - "127.0.0.1:8222:8222"
+    networks:
+      - zk-saas-internal
+    volumes:
+      - nats_data:/data
+      - ./nats.conf:/etc/nats/nats.conf:ro
+    deploy:
+      resources:
+        limits:
+          memory: 256M
+          cpus: '0.5'
+        reservations:
+          memory: 128M
+          cpus: '0.25'
+    healthcheck:
+      test: ["CMD", "wget", "--quiet", "--tries=1", "--spider", "http://localhost:8222/healthz"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+    command: ["-c", "/etc/nats/nats.conf"]
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "50m"
+        max-file: "3"
+
+  # =============================================================================
+  # ZK SaaS API 服务 - 生产配置
+  # =============================================================================
+  saas-api:
+    image: ${REGISTRY:-ploto/}zk-saas-api:${VERSION:-latest}
+    container_name: zk-saas-api-prod
+    restart: always
+    ports:
+      - "127.0.0.1:3000:3000"
+    environment:
+      NODE_ENV: production
+      PORT: 3000
+      HOST: 0.0.0.0
+      
+      # 数据库配置
+      DB_HOST: postgres
+      DB_PORT: 5432
+      DB_NAME: ${DB_NAME:-paymaster_saas}
+      DB_USER: ${DB_USER:-postgres}
+      DB_PASSWORD_FILE: /run/secrets/postgres_password
+      DB_SSL: true
+      
+      # Redis配置
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      REDIS_PASSWORD_FILE: /run/secrets/redis_password
+      REDIS_DB: 0
+      
+      # NATS配置
+      NATS_URL: nats://nats:4222
+      
+      # JWT配置
+      JWT_SECRET_FILE: /run/secrets/jwt_secret
+      JWT_EXPIRES_IN: 24h
+      
+      # 区块链RPC节点
+      ETHEREUM_RPC_URL: ${ETHEREUM_RPC_URL}
+      BSC_RPC_URL: ${BSC_RPC_URL}
+      TRON_RPC_URL: ${TRON_RPC_URL}
+      BITCOIN_RPC_URL: ${BITCOIN_RPC_URL}
+      
+      # 加密配置
+      SYSTEM_RSA_PRIVATE_KEY_PATH: /run/secrets/system_private_key
+      SYSTEM_RSA_PUBLIC_KEY_PATH: /run/secrets/system_public_key
+      ADMIN_PUBLIC_KEY_PATH: /run/secrets/admin_public_key
+      
+      # 部署私钥
+      SAAS_DEPLOYER_ETH_PRIVATE_KEY_FILE: /run/secrets/deployer_eth_key
+      SAAS_DEPLOYER_BSC_PRIVATE_KEY_FILE: /run/secrets/deployer_bsc_key
+      MASTER_OPERATOR_ETH_PRIVATE_KEY_FILE: /run/secrets/operator_eth_key
+      MASTER_OPERATOR_BSC_PRIVATE_KEY_FILE: /run/secrets/operator_bsc_key
+      
+      # 日志配置
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      LOG_FILE_PATH: /app/logs
+      
+      # 安全配置
+      RATE_LIMIT_WINDOW_MS: 900000  # 15分钟
+      RATE_LIMIT_MAX_REQUESTS: 100
+      
+      # 监控配置
+      HEALTH_CHECK_INTERVAL: 30000
+      METRICS_ENABLED: true
+      
+    volumes:
+      - ./logs:/app/logs
+      - saas_data:/app/data
+    networks:
+      - zk-saas-internal
+    secrets:
+      - postgres_password
+      - redis_password
+      - jwt_secret
+      - system_private_key
+      - system_public_key
+      - admin_public_key
+      - deployer_eth_key
+      - deployer_bsc_key
+      - operator_eth_key
+      - operator_bsc_key
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      nats:
+        condition: service_healthy
+    deploy:
+      resources:
+        limits:
+          memory: 2G
+          cpus: '2.0'
+        reservations:
+          memory: 1G
+          cpus: '1.0'
+      restart_policy:
+        condition: on-failure
+        delay: 5s
+        max_attempts: 3
+        window: 120s
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:3000/api/health"]
+      interval: 30s
+      timeout: 15s
+      retries: 3
+      start_period: 60s
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "100m"
+        max-file: "5"
+
+  # =============================================================================
+  # Nginx 反向代理 - 生产配置
+  # =============================================================================
+  nginx:
+    image: nginx:alpine
+    container_name: zk-saas-nginx-prod
+    restart: always
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./nginx/conf.d:/etc/nginx/conf.d:ro
+      - ./ssl:/etc/nginx/ssl:ro
+      - ./logs/nginx:/var/log/nginx
+    networks:
+      - zk-saas-internal
+      - zk-saas-external
+    depends_on:
+      - saas-api
+    deploy:
+      resources:
+        limits:
+          memory: 256M
+          cpus: '0.5'
+        reservations:
+          memory: 128M
+          cpus: '0.25'
+    healthcheck:
+      test: ["CMD", "wget", "--quiet", "--tries=1", "--spider", "http://localhost/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "100m"
+        max-file: "3"
+
+  # =============================================================================
+  # 监控服务 - Prometheus
+  # =============================================================================
+  prometheus:
+    image: prom/prometheus:latest
+    container_name: zk-saas-prometheus
+    restart: always
+    ports:
+      - "127.0.0.1:9090:9090"
+    volumes:
+      - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus_data:/prometheus
+    networks:
+      - zk-saas-internal
+    command:
+      - '--config.file=/etc/prometheus/prometheus.yml'
+      - '--storage.tsdb.path=/prometheus'
+      - '--web.console.libraries=/etc/prometheus/console_libraries'
+      - '--web.console.templates=/etc/prometheus/consoles'
+      - '--storage.tsdb.retention.time=30d'
+      - '--web.enable-lifecycle'
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+          cpus: '0.5'
+    profiles:
+      - monitoring
+
+  # =============================================================================
+  # 日志聚合 - Grafana
+  # =============================================================================
+  grafana:
+    image: grafana/grafana:latest
+    container_name: zk-saas-grafana
+    restart: always
+    ports:
+      - "127.0.0.1:3001:3000"
+    volumes:
+      - grafana_data:/var/lib/grafana
+      - ./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+    networks:
+      - zk-saas-internal
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD_FILE: /run/secrets/grafana_password
+      GF_INSTALL_PLUGINS: grafana-clock-panel,grafana-simple-json-datasource
+    secrets:
+      - grafana_password
+    deploy:
+      resources:
+        limits:
+          memory: 256M
+          cpus: '0.5'
+    profiles:
+      - monitoring
+
+# =============================================================================
+# 网络配置
+# =============================================================================
+networks:
+  zk-saas-internal:
+    driver: bridge
+    internal: true
+    name: zk-saas-internal
+  zk-saas-external:
+    driver: bridge
+    name: zk-saas-external
+
+# =============================================================================
+# 数据卷配置
+# =============================================================================
+volumes:
+  postgres_data:
+    name: zk-saas-postgres-prod-data
+  redis_data:
+    name: zk-saas-redis-prod-data
+  nats_data:
+    name: zk-saas-nats-prod-data
+  saas_data:
+    name: zk-saas-app-prod-data
+  prometheus_data:
+    name: zk-saas-prometheus-data
+  grafana_data:
+    name: zk-saas-grafana-data
+
+# =============================================================================
+# 密钥配置
+# =============================================================================
+secrets:
+  postgres_password:
+    file: ./secrets/postgres_password.txt
+  redis_password:
+    file: ./secrets/redis_password.txt
+  jwt_secret:
+    file: ./secrets/jwt_secret.txt
+  system_private_key:
+    file: ./secrets/system_private_key.pem
+  system_public_key:
+    file: ./secrets/system_public_key.pem
+  admin_public_key:
+    file: ./secrets/admin_public_key.pem
+  deployer_eth_key:
+    file: ./secrets/deployer_eth_private_key.txt
+  deployer_bsc_key:
+    file: ./secrets/deployer_bsc_private_key.txt
+  operator_eth_key:
+    file: ./secrets/operator_eth_private_key.txt
+  operator_bsc_key:
+    file: ./secrets/operator_bsc_private_key.txt
+  grafana_password:
+    file: ./secrets/grafana_password.txt

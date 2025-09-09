@@ -259,7 +259,7 @@ export class BlockchainMonitorService {
         blockNumber: event.blockNumber || 0,
         deposit: {
           uid: userWallet.uid,
-          userWalletAddress: event.to,
+          userWalletAddress: event.to?.toLowerCase(),
           tokenAddress: event.address || event.contractAddress, // ERC20合约地址
           tokenSymbol: getTokenSymbol(event.address || event.contractAddress, '97'),
           amount: normalizeToWei(event.value, event.address || event.contractAddress, '97'), // 统一转换为wei值
@@ -416,7 +416,7 @@ export class BlockchainMonitorService {
       // 2. 查找用户钱包记录
       const userWallet = await UserWallet.findOne({
         where: {
-          address: event.deposit.userWalletAddress,
+          address: event.deposit.userWalletAddress?.toLowerCase(),
           enterpriseId: event.deposit.enterpriseId,
           chainId: event.chainId
         },

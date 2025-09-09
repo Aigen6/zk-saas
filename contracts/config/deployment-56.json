@@ -1,0 +1,17 @@
+{
+  "network": "bsc",
+  "chainId": "56",
+  "deployer": "0x9F537216EE9AC756DfD4b117B74870C8AcAaFE63",
+  "timestamp": "2025-09-06T09:06:09.182Z",
+  "contracts": {
+    "GlobalWalletFactory": {
+      "address": "0x21B9DdD124d7e6872eBD0868dE97A0C9091294c4",
+      "deploymentTx": "0x8e5aa866b13c5db6882a739dfebb6e1c873306c6c390cf63922fa543cfe4e795"
+    },
+    "EnterpriseCollector": {
+      "address": "0xbf770D5bE5BD13fA3E83017fbaE72B3E2104f8a7",
+      "deploymentTx": "0xab1350934f0092b3d4506e4d8488312ae1b83050292e2814ecbde87aa3c8918d"
+    }
+  },
+  "testWallet": "0x70aa3d3dDC1316C48eBA834FF8e2cbf040a3FE4C"
+}
